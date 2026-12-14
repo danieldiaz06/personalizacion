@@ -100,7 +100,7 @@ namespace MacWin.Setup
         }
 
         /// <summary>Puts the app in InstallDir. By default the resource "app.exe"; an app made of
-        /// many files (Brisa) overrides it.</summary>
+        /// many files can override it.</summary>
         protected virtual void CopyAppFiles()
         {
             using (var res = typeof(AppInstaller).Assembly.GetManifestResourceStream("app.exe"))
