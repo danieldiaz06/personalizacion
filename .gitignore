@@ -1,0 +1,15 @@
+# generado por build.ps1
+dist/
+build/
+.tools/
+
+# Windows / editores
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/
+*.user
+
+# copias antiguas (el historial ya lo guarda git)
+.backup-papelera/
+Tema Windows/
