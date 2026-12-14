@@ -72,10 +72,7 @@ namespace MacWin.Setup
         {
             StopApp();
             Directory.CreateDirectory(InstallDir);
-
-            using (var res = typeof(AppInstaller).Assembly.GetManifestResourceStream("app.exe"))
-            using (var f = File.Create(AppExe))
-                res.CopyTo(f);
+            CopyAppFiles();
 
             string self = Process.GetCurrentProcess().MainModule.FileName;
             if (!self.Equals(UninstallExe, StringComparison.OrdinalIgnoreCase))
@@ -95,12 +92,23 @@ namespace MacWin.Setup
                 k.SetValue("QuietUninstallString", "\"" + UninstallExe + "\" /uninstall /quiet");
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                k.SetValue("EstimatedSize", (int)(new FileInfo(AppExe).Length / 1024), RegistryValueKind.DWord);
+                k.SetValue("EstimatedSize", (int)(InstalledBytes / 1024), RegistryValueKind.DWord);
                 k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
             }
 
             AfterInstall(options);
         }
+
+        /// <summary>Puts the app in InstallDir. By default the resource "app.exe"; an app made of
+        /// many files (Brisa) overrides it.</summary>
+        protected virtual void CopyAppFiles()
+        {
+            using (var res = typeof(AppInstaller).Assembly.GetManifestResourceStream("app.exe"))
+            using (var f = File.Create(AppExe))
+                res.CopyTo(f);
+        }
+
+        protected virtual long InstalledBytes => new FileInfo(AppExe).Length;
 
         public void Uninstall()
         {
