@@ -21,7 +21,7 @@ namespace MacWin.Dock
     ///  - Click: open the app, bring it to the front, go through its windows or minimize it.
     ///    Middle click or Shift+click: a new window. Right click: its windows and options.
     ///  - Drag an icon to reorder it, or up and out of the Dock to remove it.
-    ///    Drop programs, shortcuts or folders on it to add them. The trash lives in Finder.
+    ///    Drop programs, shortcuts or folders on it to add them. The trash lives in Archivos.
     ///  - At its right end, the system area like the Windows taskbar's (music, timer, Claude, tray icons,
     ///    network / volume / battery, time): see <see cref="SystemPanel"/>.
     /// </summary>

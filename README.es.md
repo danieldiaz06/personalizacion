@@ -1,0 +1,133 @@
+<p align="center"><img src="assets/icono.png" width="112" alt="Icono de Dock"></p>
+
+<h1 align="center">Dock</h1>
+
+<p align="center">Un Dock al estilo de macOS que sustituye a la barra de tareas de Windows 10/11.</p>
+
+<p align="center"><a href="README.md">Read in English</a></p>
+
+![Dock](docs/screenshots/dock.png)
+
+Un Dock minimalista al estilo de macOS abajo en el centro, a juego con el resto de mis apps: placa oscura translúcida, iconos que crecen al pasar el ratón y el nombre de la app en una pastilla negra.
+
+## Instalar
+
+Ejecuta `DockSetup.exe` (no pide permisos de administrador). Instala el Dock en `%LOCALAPPDATA%\Programs\Dock`, lo arranca, lo añade al menú Inicio y, si dejas marcada la opción, lo inicia con Windows. Se desinstala desde *Configuración > Aplicaciones* o volviendo a abrir el instalador; al desinstalarlo vuelve la barra de tareas de Windows.
+
+## Qué tiene
+
+De izquierda a derecha:
+
+- **Apps**: abre el menú Inicio de Windows.
+- **Apps del Dock**: la primera vez, Archivos y lo que tenías anclado a la barra de tareas.
+- **Apps abiertas** que no están en el Dock, tras una línea.
+- **La zona del sistema**, tras otra línea, como el extremo derecho de la barra de tareas de Windows (ver abajo).
+
+La papelera está en la barra lateral de Archivos.
+
+Los **puntos** debajo indican cuántas ventanas tiene abiertas la app (uno por ventana, hasta tres). Al dejar el ratón sobre una app abierta aparece, como en la barra de Windows, una **vista previa en directo de cada ventana** con su título: clic para traerla al frente, × o clic central para cerrarla.
+
+## La zona del sistema
+
+A la derecha del Dock, en el orden de la barra de Windows:
+
+- lo que **suena** (carátula y un ecualizador del color de la portada), mientras suena o hasta 8 s después de pausar;
+- el **temporizador**, si hay uno en marcha;
+- el **uso de Claude**: porcentaje del límite de 5 horas y su anillo (al pasar el ratón, también el semanal);
+- **^**: los iconos de la bandeja del sistema, también los ocultos;
+- la **bandeja de archivos**, si tiene alguno;
+- **red, volumen y batería**: Wi‑Fi o Ethernet (en rojo sin conexión), el altavoz según el volumen y la batería. La rueda del ratón encima sube o baja el volumen;
+- la **hora y la fecha**.
+
+Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra (como los paneles de la barra de Windows); un clic en la misma parte, en cualquier otro sitio o Esc la cierra, y un clic en otra parte abre la suya en su lugar:
+
+| Ventana | Qué tiene |
+|---|---|
+| Música | Carátula (clic para abrir la app), título, barra de progreso (clic para saltar), anterior / reproducir / siguiente |
+| Controles | Wi‑Fi (con la red), Bluetooth (con el dispositivo), modo avión, accesibilidad, ahorro de energía y subtítulos en directo; brillo y volumen; batería y salida de audio (clic en el nombre para elegir otra salida o el micrófono). Clic derecho en Wi‑Fi, Bluetooth o modo avión abre su página de Configuración |
+| Calendario | Fecha y hora, el mes (flechas o rueda; clic en el mes para volver a hoy) y una sesión de concentración de 5 a 240 minutos |
+| Iconos | Los iconos de la bandeja. Clic, doble clic y clic derecho funcionan como en la barra de tareas |
+| Claude | Límite de 5 horas y semanal, con la hora de reinicio (clic para actualizar) |
+| Temporizador | 1, 5, 10, 15, 25, 45 o 60 minutos, u otro tiempo; cuenta atrás y cancelar |
+| Bandeja | Archivos que sueltas en la zona del sistema para tenerlos a mano; luego los arrastras a otra carpeta. Doble clic los abre; clic derecho para quitarlos |
+
+**Avisos**, en una tarjeta pequeña encima de la zona: canción nueva; enchufar o desenchufar y batería baja (20, 10 y 5 %); Claude al 75/90/100 % del límite de 5 horas y al 80/95/100 % del semanal; fin del temporizador. No salen sobre juegos o vídeos a pantalla completa.
+
+**Clic derecho** en la zona (o el engranaje del panel): mostrar u ocultar el uso de Claude, red/volumen/batería y la hora. Se guarda en `%APPDATA%\Dock\sistema.json` (la primera vez se trae la bandeja del antiguo notch).
+
+**Uso de Claude**: se lee con la sesión de Claude Code del PC (`%USERPROFILE%\.claude\.credentials.json`). El token solo se envía a `api.anthropic.com` para pedir el porcentaje, cada 3 minutos. Si no hay sesión o ha caducado, el panel lo dice; basta con abrir Claude Code.
+
+**Detalles**: Windows no deja activar su modo avión desde otra app, así que se apagan todas las radios y al desactivarlo se encienden las que estaban encendidas. El ahorro de energía solo se puede cambiar desde Configuración, que es lo que abre su botón. El brillo funciona en la pantalla del portátil y en monitores con DDC/CI. Para los iconos de la bandeja el Dock crea una segunda ventana de bandeja invisible delante de la de Windows: las apps le mandan sus iconos y el Dock se los pasa intactos a la barra de tareas.
+
+## Cómo se usa
+
+| Acción | Qué hace |
+|---|---|
+| Clic | Abre la app; si ya está abierta la trae al frente; si ya está al frente, pasa a su siguiente ventana o la minimiza |
+| Clic central o Mayús + clic | Abre una ventana nueva |
+| Clic derecho en una app | Sus ventanas, nueva ventana, *Mantener en el Dock*, mostrar en la carpeta, cerrar y **Finalizar tarea** (cierra la app al momento, como en la barra de Windows; útil si se ha colgado) |
+| Arrastrar un icono | Lo cambia de sitio; arrastrado hacia arriba y fuera del Dock, lo quita |
+| Soltar programas, accesos directos o carpetas en el Dock | Los añade |
+| Arrastrar la línea separadora arriba o abajo, o Ctrl + rueda | Cambia el tamaño del Dock |
+| Clic derecho en el Dock | Menú rápido (cuándo ocultarse, ampliación, animaciones, translúcido, flotante) y **Ajustes del Dock…** |
+
+**Ajustes del Dock** (una ventana como el panel Dock de macOS; los cambios se ven al momento y se guardan en `%APPDATA%\Dock`):
+
+- **Tamaño del Dock**: de 32 a 96 px (también arrastrando la línea separadora o con Ctrl + rueda).
+- **Tamaño de los iconos**: cuánto ocupa cada icono dentro de su sitio (60–100 %).
+- **Ampliación** y **cuánto crece** el icono bajo el ratón (×1,1 a ×2).
+- **Forma de los iconos**: *Cuadrados (macOS)*, todos como el cuadrado redondeado de macOS, u *Originales*, los de Windows tal cual.
+- **Apariencia**: los iconos que ya son cuadrados se recortan a la forma de macOS; los demás (Chrome, Spotify, carpetas…) se ponen sobre una placa *clara*, *oscura* o *del color del icono*. En **Oscura** (modo oscuro, como en macOS) además los iconos cuadrados con fondo blanco (Notas, Calendario…) pasan a gris oscuro y conservan sus colores.
+- **Ajuste al cuadrado**: cuánto llenan su cuadrado los iconos que no son cuadrados (Chrome, Spotify, carpetas…), de *con margen* (50 %) a *hasta el borde* (100 %, recortados a la forma de macOS). Por defecto, 86 %.
+- **Fondo**: *Translúcido* (se ve el escritorio a través, como en macOS) u *Opaco* (placa oscura sólida).
+- **Posición**: *Flotante* (separado del borde de abajo y con todas las esquinas redondeadas) o *Pegado al borde* (apoyado en el borde de la pantalla, como el Dock clásico de macOS).
+- Cuándo ocultarse, animaciones, ocultar la barra de tareas de Windows, iniciar con Windows, *Restablecer* y *Salir del Dock*.
+
+Cuándo ocultarse:
+
+- **Mostrar siempre**: el Dock se reserva su franja de pantalla y las ventanas maximizadas se quedan encima de él.
+- **Ocultar si una ventana lo tapa**: se esconde cuando la ventana activa está maximizada o llega a la zona del Dock, y vuelve en cuanto deja de taparlo (o al minimizarla o ir al escritorio).
+- **Ocultar siempre**: está escondido.
+
+En los dos últimos, las ventanas usan toda la pantalla y el Dock sale al tocar el borde de abajo.
+
+**Animaciones**: el salto del icono al abrir una app y el deslizamiento al ocultarse. Desactivadas, el Dock aparece y desaparece al instante. La ampliación tiene su propio interruptor.
+- No sale sobre juegos o vídeos a pantalla completa.
+
+## La barra de tareas de Windows
+
+Por defecto el Dock la esconde (y activa su opción de ocultarse sola para que no ocupe sitio). El reloj, la bandeja del sistema, la configuración rápida y el calendario están en la zona del sistema del propio Dock. Al salir del Dock o desinstalarlo, la barra vuelve tal como estaba.
+
+Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), la barra se queda oculta: vuelve al abrir el Dock y salir desde su menú, o al desinstalarlo.
+
+## Código
+
+- `src\DockApp.cs`: arranque, una sola instancia y devolver la barra de tareas al salir.
+- `src\DockWindow.cs`: el Dock, la ampliación, los clics, arrastrar y soltar, los menús, ocultarse y la franja reservada.
+- `src\DockIcons.cs`: los iconos en formato macOS (forma, placa y color).
+- `src\DockSettingsWindow.cs`: la ventana de ajustes.
+- `src\SystemPanel.cs`: la zona del sistema, sus ventanas y los avisos.
+- `src\Media.cs`, `src\QuickSettings.cs`, `src\TrayIcons.cs`, `src\ClaudeUsage.cs`, `src\SystemServices.cs`: lo que suena, la configuración rápida, los iconos de la bandeja, el uso de Claude, la batería y los ajustes de la zona.
+- `src\DockModel.cs`: ajustes, apps del Dock y ventanas abiertas agrupadas por app.
+- `Shared\WinTaskbar.cs`: esconder y devolver la barra de tareas de Windows (lo usa también el desinstalador).
+- `setup\DockSetup.cs`: el instalador.
+
+Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana. Con `--tile claro|oscuro|color` se prueba una apariencia sin guardarla.
+
+## Compilar
+
+```powershell
+.\build.ps1
+```
+
+Solo hace falta Windows 10/11 (.NET Framework 4.8 viene de serie). La primera vez descarga el
+compilador oficial de C# (Roslyn) de NuGet en `.tools\`. Genera `dist\Dock.exe` y su instalador
+`dist\DockSetup.exe`. `Shared\` es el código común de mis apps de Windows (interop con Win32, tema
+oscuro, diálogos e instalador); cada app lleva su propia copia para compilarse sola.
+
+Forma parte de mis apps (Calendario, Recordatorios, Notas, Música, Archivos, Dock, Reloj y Juegos):
+cada una es independiente, pero todas comparten estilo e iconos.
+
+## Licencia
+
+[MIT](LICENSE)
