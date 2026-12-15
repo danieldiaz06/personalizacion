@@ -1,41 +1,42 @@
-# Reloj para Windows
+<p align="center"><img src="assets/icono.png" width="112" alt="Reloj icon"></p>
 
-La hora en grande dentro del fondo de pantalla, como en Wallpaper Engine o en la pantalla de bloqueo del iPhone, con el sujeto de la imagen (un coche, una persona, una montaña) **por delante** de los números.
+<h1 align="center">Reloj</h1>
 
-## Instalar
+<p align="center">The time inside your wallpaper, with the photo's subject in front of the digits.</p>
 
-Ejecuta `RelojSetup.exe` (no pide permisos de administrador). Instala el reloj en `%LOCALAPPDATA%\Programs\Reloj`, lo añade al menú Inicio y, si dejas marcada la opción, lo inicia con Windows. Se desinstala desde *Configuración > Aplicaciones* o volviendo a abrir el instalador.
+<p align="center"><a href="README.es.md">Leer en español</a></p>
 
-## Cómo se usa
+![Reloj](docs/screenshots/clock.jpg)
 
-Al abrirlo, la hora aparece sobre tu fondo de Windows. Sus opciones están en su icono de la bandeja (junto a la hora del Dock o de la barra de tareas), con clic izquierdo o derecho.
+*Reloj* is Spanish for clock.
 
-**Poner algo delante de la hora:**
+## Features
 
-1. *Fondo > Elegir imagen…* (o deja el fondo de Windows).
-2. *Delante de la hora > Recortar el sujeto con Paint…*: la imagen se abre en Paint.
-3. En Paint, *Quitar fondo* y guarda con `Ctrl+S`. En cuanto guardas, lo que queda de la imagen se pone delante de los números.
+- Big clock drawn into the desktop wallpaper, like the iPhone lock screen or Wallpaper Engine.
+- **Subject in front of the time**: cut it out with Paint's *Remove background* (the app opens it
+  for you and picks up the result when you save) or choose your own transparent PNG.
+- Position, size, weight, color (matched to the image, white or black) and an optional date line.
+- Redraws once a minute and sets the wallpaper for the current session only: your usual wallpaper
+  comes back when you quit or restart. 0 % CPU in between.
 
-Si ya tienes el recorte hecho en otro programa (la misma imagen, con el fondo transparente, en PNG), usa *Elegir recorte (PNG transparente)…*. Si cambias de imagen, el recorte anterior deja de usarse porque ya no encaja.
+## Install
 
-| Opción | Qué hace |
-|---|---|
-| Fondo | El fondo de Windows (lo sigue si lo cambias) o una imagen tuya |
-| Delante de la hora | Recortar con Paint, elegir un recorte o nada |
-| Posición | Arriba, detrás del centro, centro o abajo |
-| Tamaño | Mediano, grande o enorme |
-| Grosor | Fina, normal o gruesa |
-| Color | A juego con el fondo (un tono más claro u oscuro de la propia imagen), blanco o negro |
-| Fecha encima de la hora | `Domingo, 13 de diciembre` sobre los números |
+Run `RelojSetup.exe` (no admin rights). It installs to `%LOCALAPPDATA%\Programs\Reloj` and can start
+with Windows. Settings live in `%APPDATA%\Reloj`. Uninstall from *Settings → Apps*.
 
-Los ajustes y el recorte de Paint se guardan en `%APPDATA%\Reloj`. Cada minuto dibuja la imagen con la hora y se la da a Windows como fondo, solo para esta sesión: tu fondo de siempre sigue guardado, y vuelve al salir del reloj o al reiniciar. Con varias pantallas, todas muestran la misma imagen (la de la principal).
+## Build
 
-## Código
+```powershell
+.\build.ps1
+```
 
-- `src\RelojApp.cs`: arranque y una sola instancia.
-- `src\Wallpaper.cs`: los ajustes, la escena (imagen, hora, recorte), pintarla y ponerla de fondo cada minuto, y el menú de la bandeja. (Meter una ventana detrás de los iconos, como Wallpaper Engine, no se ve en Windows 11 24H2 y posteriores.)
-- `setup\RelojSetup.cs`: el instalador.
+Windows 10/11 only (.NET Framework 4.8 ships with it). The first run downloads the official C#
+compiler (Roslyn) from NuGet into `.tools\`. Output: `dist\Reloj.exe` and `dist\RelojSetup.exe`.
 
-Para revisar el diseño sin tocar la pantalla, `Reloj.exe --shot captura.png [fondo] [recorte]` guarda una imagen de 1920×1080 y se cierra. `Reloj.exe --probe captura.png` arranca normal y, a los 3 segundos, guarda lo que está poniendo de fondo.
+Part of my app family (Calendario, Recordatorios, Notas, Música, Archivos, Dock, Reloj, Juegos):
+each one is independent, all share the same style and icons. Full documentation (in Spanish):
+[README.es.md](README.es.md).
 
-El widget anterior (reloj analógico/digital flotante) está en `..\.backup-papelera\Reloj-widget`.
+## License
+
+[MIT](LICENSE)
