@@ -33,7 +33,7 @@ with Windows. Settings live in `%APPDATA%\Reloj`. Uninstall from *Settings → A
 Windows 10/11 only (.NET Framework 4.8 ships with it). The first run downloads the official C#
 compiler (Roslyn) from NuGet into `.tools\`. Output: `dist\Reloj.exe` and `dist\RelojSetup.exe`.
 
-Part of my app family (Calendario, Recordatorios, Notas, Música, Archivos, Dock, Reloj, Juegos):
+Part of my app family (Calendario, Recordatorios, Notas, Dock, Reloj, Juegos):
 each one is independent, all share the same style and icons. Full documentation (in Spanish):
 [README.es.md](README.es.md).
 
