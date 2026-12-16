@@ -22,6 +22,8 @@ namespace MacWin.Dock
         public string Args { get; set; }
         /// <summary>AppUserModelID: Store apps are launched with it, and it tells which windows are this app's.</summary>
         public string AppId { get; set; }
+        /// <summary>Own picture for this pin (.ico or .png, kept in %APPDATA%\Dock\iconos); null = the app's own icon.</summary>
+        public string Icon { get; set; }
 
         [ScriptIgnore] public bool IsFolder => !string.IsNullOrEmpty(Path) && Directory.Exists(Path);
         [ScriptIgnore] public string Exe => !string.IsNullOrEmpty(Path) && Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path : null;
@@ -274,6 +276,11 @@ namespace MacWin.Dock
             string src = i.Pin != null
                 ? (i.Pin.Path != null ? i.Pin.Path : @"shell:AppsFolder\" + i.Pin.AppId)
                 : (i.AppId != null && IsStoreApp(i.Exe) ? @"shell:AppsFolder\" + i.AppId : i.Exe);
+            if (i.Pin?.Icon != null)
+            {
+                var own = Picture(i.Pin.Icon);
+                if (own != null) return own;
+            }
             if (src == null) return null;
             if (icons.TryGetValue(src, out var img)) return img;
             // SKlauncher and the game (javaw.exe has no icon): Minecraft's grass block
@@ -281,6 +288,22 @@ namespace MacWin.Dock
             if (img == null) img = ShellImages.Get(src, 256);
             if (img == null && i.Pin == null && i.Windows.Count > 0) img = ShellImages.Get(i.Exe ?? "", 256);
             return icons[src] = img;
+        }
+
+        /// <summary>A pin's own picture: the biggest frame of the .ico (or the .png).</summary>
+        static ImageSource Picture(string path)
+        {
+            if (icons.TryGetValue("file:" + path, out var img)) return img;
+            if (!File.Exists(path)) return null;
+            try
+            {
+                var dec = System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri(path), System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                var frame = dec.Frames.OrderByDescending(f => f.PixelWidth).First();
+                frame.Freeze();
+                img = frame;
+            }
+            catch { img = null; }
+            return icons["file:" + path] = img;
         }
 
         static string NameFor(DockItem i)

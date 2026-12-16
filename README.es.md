@@ -65,7 +65,7 @@ Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra 
 |---|---|
 | Clic | Abre la app; si ya está abierta la trae al frente; si ya está al frente, pasa a su siguiente ventana o la minimiza |
 | Clic central o Mayús + clic | Abre una ventana nueva |
-| Clic derecho en una app | Sus ventanas, nueva ventana, *Mantener en el Dock*, mostrar en la carpeta, cerrar y **Finalizar tarea** (cierra la app al momento, como en la barra de Windows; útil si se ha colgado) |
+| Clic derecho en una app | Sus ventanas, nueva ventana, *Mantener en el Dock*, mostrar en la carpeta, **Cambiar icono…** (un .ico o .png propio; *Icono original* lo deshace), cerrar y **Finalizar tarea** (cierra la app al momento, como en la barra de Windows; útil si se ha colgado) |
 | Arrastrar un icono | Lo cambia de sitio; arrastrado hacia arriba y fuera del Dock, lo quita |
 | Soltar programas, accesos directos o carpetas en el Dock | Los añade |
 | Arrastrar la línea separadora arriba o abajo, o Ctrl + rueda | Cambia el tamaño del Dock |

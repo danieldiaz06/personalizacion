@@ -588,6 +588,11 @@ namespace MacWin.Dock
             keep.IsCheckable = true; keep.IsChecked = it.Pin != null;
             if (it.Pin?.Path != null && File.Exists(it.Pin.Path))
                 AddMenu(m, "Mostrar en la carpeta", () => OpenFolder("/select,\"" + it.Pin.Path + "\""));
+            if (it.Pin != null)
+            {
+                AddMenu(m, "Cambiar icono…", () => ChooseIcon(it.Pin));
+                if (it.Pin.Icon != null) AddMenu(m, "Icono original", () => { it.Pin.Icon = null; settings.Save(); shape = ""; Refresh(); });
+            }
             if (it.Running)
             {
                 m.Items.Add(new Separator());
@@ -595,6 +600,25 @@ namespace MacWin.Dock
                 AddMenu(m, "Finalizar tarea", () => { DockApps.EndTask(it); shape = ""; Refresh(); });
             }
             OpenMenu(m, c);
+        }
+
+        /// <summary>Picks an .ico or .png for a pin and keeps a copy in %APPDATA%\Dock\iconos (so it stays if the original moves).</summary>
+        void ChooseIcon(DockPin pin)
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Elegir icono", Filter = "Iconos e imágenes (*.ico;*.png)|*.ico;*.png" };
+            if (d.ShowDialog() != true) return;
+            try
+            {
+                string dir = Path.Combine(DockSettings.Dir, "iconos");
+                Directory.CreateDirectory(dir);
+                string copy = Path.Combine(dir, Guid.NewGuid().ToString("N").Substring(0, 8) + Path.GetExtension(d.FileName));
+                File.Copy(d.FileName, copy, true);
+                pin.Icon = copy;
+                settings.Save();
+                shape = "";
+                Refresh();
+            }
+            catch { }
         }
 
         void DockMenu()
