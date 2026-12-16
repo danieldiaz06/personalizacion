@@ -306,17 +306,10 @@ namespace MacWin.Dock
 
         // ---------------------------------------------------------------- pins
 
-        /// <summary>First run: Archivos and what was pinned to the Windows taskbar.</summary>
+        /// <summary>First run: what was pinned to the Windows taskbar.</summary>
         public static List<DockPin> DefaultPins()
         {
             var pins = new List<DockPin>();
-            // Archivos, el gestor de archivos del mismo ecosistema (o su versión anterior, "Finder", si es la que hay)
-            string programs = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
-            foreach (var (name, exe) in new[] { ("Archivos", @"Archivos\Archivos.exe"), ("Finder", @"FinderApp\Finder.exe") })
-            {
-                string path = System.IO.Path.Combine(programs, exe);
-                if (File.Exists(path)) { pins.Add(new DockPin { Name = name, Path = path }); break; }
-            }
             try
             {
                 string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");

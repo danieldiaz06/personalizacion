@@ -125,7 +125,7 @@ compilador oficial de C# (Roslyn) de NuGet en `.tools\`. Genera `dist\Dock.exe` 
 `dist\DockSetup.exe`. `Shared\` es el código común de mis apps de Windows (interop con Win32, tema
 oscuro, diálogos e instalador); cada app lleva su propia copia para compilarse sola.
 
-Forma parte de mis apps (Calendario, Recordatorios, Notas, Música, Archivos, Dock, Reloj y Juegos):
+Forma parte de mis apps (Calendario, Recordatorios, Notas, Dock, Reloj y Juegos):
 cada una es independiente, pero todas comparten estilo e iconos.
 
 ## Licencia

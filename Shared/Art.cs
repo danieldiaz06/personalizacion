@@ -97,21 +97,6 @@ namespace MacWin
             return Img(g);
         }
 
-        public static DrawingImage FinderApp()
-        {
-            var g = new DrawingGroup();
-            g.Children.Add(new GeometryDrawing(V("#6CCBFF", "#1172E8"), null, Squircle()));
-            g.Children.Add(new GeometryDrawing(B("#22FFFFFF"), null, new RectangleGeometry(new Rect(4, 4, 92, 46), 21, 21)));
-            // white folder
-            g.Children.Add(new GeometryDrawing(B("#E6F3FF"), null, FolderBack(20, 26, 60, 48)));
-            g.Children.Add(new GeometryDrawing(Brushes.White, null, new RectangleGeometry(new Rect(20, 37, 60, 37), 4, 4)));
-            // little magnifier
-            var pen = new Pen(B("#1E7FEA"), 4.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            g.Children.Add(new GeometryDrawing(null, pen, new EllipseGeometry(new Point(47, 54), 8.5, 8.5)));
-            g.Children.Add(new GeometryDrawing(null, pen, new LineGeometry(new Point(53.5, 60.5), new Point(60, 67))));
-            return Img(g);
-        }
-
         public static DrawingImage LaunchpadApp()
         {
             var g = new DrawingGroup();

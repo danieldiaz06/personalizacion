@@ -38,7 +38,7 @@ Windows 10/11 only (.NET Framework 4.8 ships with it). The first run downloads t
 compiler (Roslyn) from NuGet into `.tools\`. Output: `dist\Dock.exe` and `dist\DockSetup.exe`.
 `Shared\` holds the code common to my Windows apps; each app carries its own copy so it builds alone.
 
-Part of my app family (Calendario, Recordatorios, Notas, Música, Archivos, Dock, Reloj, Juegos):
+Part of my app family (Calendario, Recordatorios, Notas, Dock, Reloj, Juegos):
 each one is independent, all share the same style and icons. Full documentation (in Spanish):
 [README.es.md](README.es.md).
 
