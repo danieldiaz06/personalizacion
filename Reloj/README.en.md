@@ -1,0 +1,43 @@
+<p align="center"><img src="assets/icono.png" width="112" alt="Reloj icon"></p>
+
+<h1 align="center">Reloj</h1>
+
+<p align="center">The time inside your wallpaper, with the photo's subject in front of the digits.</p>
+
+<p align="center"><a href="README.md">Leer en español</a> · <a href="../README.en.md">Personalización</a></p>
+
+![Reloj](docs/screenshots/clock.jpg)
+
+*Reloj* is Spanish for clock.
+
+## Features
+
+- Big clock drawn into the desktop wallpaper, like the iPhone lock screen or Wallpaper Engine.
+- **Subject in front of the time**: cut it out with Paint's *Remove background* (the app opens it
+  for you and picks up the result when you save) or choose your own transparent PNG.
+- Position, size, weight, color (matched to the image, white or black) and an optional date line.
+- Redraws once a minute and sets the wallpaper for the current session only: your usual wallpaper
+  comes back when you quit or restart. 0 % CPU in between.
+
+## Install
+
+Download `RelojSetup.exe` from the [latest release](https://github.com/danieldiaz06/personalizacion/releases/latest) and run it (no admin rights). It installs to `%LOCALAPPDATA%\Programs\Reloj` and can start
+with Windows. Settings live in `%APPDATA%\Reloj`. Uninstall from *Settings → Apps*.
+
+## Build
+
+From the repository root:
+
+```powershell
+.\build.ps1 Reloj
+```
+
+Windows 10/11 only (.NET Framework 4.8 ships with it). The first run downloads the official C#
+compiler (Roslyn) from NuGet into `.tools\`. Output: `dist\Reloj.exe` and `dist\RelojSetup.exe`.
+Code shared with the other Personalización apps lives in [`Shared\`](../Shared).
+
+Full documentation (in Spanish): [README.md](README.md).
+
+## License
+
+[MIT](../LICENSE)

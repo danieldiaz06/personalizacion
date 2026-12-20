@@ -1,13 +1,22 @@
-﻿# Compila Dock y su instalador:  dist\Dock.exe  y  dist\DockSetup.exe
+﻿# Compila las apps de Personalización y sus instaladores en dist\
+#   .\build.ps1            todas las apps
+#   .\build.ps1 Dock       solo una (Dock, Reloj...)
 # Solo necesita Windows 10/11 (.NET Framework 4.8 viene de serie).
 # La primera vez descarga el compilador oficial de C# (Roslyn) de NuGet en .tools\
+param([string[]]$Apps)
 $ErrorActionPreference = 'Stop'
-$app = 'Dock'
 $root = $PSScriptRoot
 $shared = Join-Path $root 'Shared'
 $dist = Join-Path $root 'dist'
-$icon = Join-Path $root 'assets\icono.ico'
 $csc = Join-Path $root '.tools\roslyn\tasks\net472\csc.exe'
+$fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
+
+# Cada app vive en su carpeta (src\, setup\, assets\icono.ico) y aquí solo se declara
+# qué referencias extra necesita. Para añadir una app nueva: una carpeta y una línea.
+$catalogo = [ordered]@{
+    'Dock'  = { Get-WinRtRefs }
+    'Reloj' = { @("/r:$fw\System.Windows.Forms.dll") }
+}
 
 if (-not (Test-Path $csc)) {
     Write-Host 'Descargando el compilador de C# (Roslyn)...'
@@ -20,7 +29,6 @@ if (-not (Test-Path $csc)) {
 }
 New-Item -ItemType Directory -Force $dist | Out-Null
 
-$fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 $refs = @(
     "$fw\System.dll", "$fw\System.Core.dll", "$fw\System.Xaml.dll", "$fw\System.Xml.dll",
     "$fw\WPF\PresentationCore.dll", "$fw\WPF\PresentationFramework.dll", "$fw\WPF\WindowsBase.dll",
@@ -50,7 +58,7 @@ function Get-WinRtRefs {
       "/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll", "/r:$winmd")
 }
 
-function Build-Exe([string]$name, [string[]]$folders, [string]$outFile, [string[]]$extra = @()) {
+function Build-Exe([string]$name, [string]$icon, [string[]]$folders, [string]$outFile, [string[]]$extra = @()) {
     Write-Host "Compilando $name..."
     $files = @($folders | ForEach-Object { Get-ChildItem "$_\*.cs" } | ForEach-Object { $_.FullName })
     $cscArgs = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/langversion:latest', '/nullable:disable',
@@ -59,10 +67,16 @@ function Build-Exe([string]$name, [string[]]$folders, [string]$outFile, [string[
     if ($LASTEXITCODE -ne 0) { throw "Error compilando $name" }
 }
 
-# La app, y su instalador, que la lleva dentro (recurso app.exe) junto con su icono (app.ico)
-$extra = Get-WinRtRefs
-Build-Exe "$app.exe" @($shared, "$root\src") "$dist\$app.exe" $extra
-Build-Exe "${app}Setup.exe" @($shared, "$shared\Setup", "$root\setup") "$dist\${app}Setup.exe" @("/resource:$dist\$app.exe,app.exe", "/resource:$icon,app.ico")
+if (-not $Apps) { $Apps = @($catalogo.Keys) }
+foreach ($app in $Apps) {
+    if (-not $catalogo.Contains($app)) { throw "No conozco la app '$app'. Apps: $($catalogo.Keys -join ', ')" }
+    $dir = Join-Path $root $app
+    $icon = Join-Path $dir 'assets\icono.ico'
+    $extra = & $catalogo[$app]
+    # La app, y su instalador, que la lleva dentro (recurso app.exe) junto con su icono (app.ico)
+    Build-Exe "$app.exe" $icon @($shared, "$dir\src") "$dist\$app.exe" $extra
+    Build-Exe "${app}Setup.exe" $icon @($shared, "$shared\Setup", "$dir\setup") "$dist\${app}Setup.exe" @("/resource:$dist\$app.exe,app.exe", "/resource:$icon,app.ico")
+}
 
 Write-Host ''
-Write-Host "Listo: dist\$app.exe y dist\${app}Setup.exe" -ForegroundColor Green
+Write-Host "Listo: $(($Apps | ForEach-Object { "dist\$_.exe, dist\${_}Setup.exe" }) -join '; ')" -ForegroundColor Green
