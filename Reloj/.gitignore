@@ -1,0 +1,10 @@
+# generado por build.ps1
+dist/
+.tools/
+
+# Windows / editores
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/
+*.user
