@@ -996,7 +996,7 @@ namespace MacWin.Dock
                 foreach (var screen in screens)
                 {
                     var sc = screen;
-                    var row = MakeSlider(IcSun, null, v => quick.SetBrightness(sc, v), out var sl);
+                    var row = MakeSlider(IcSun, null, v => quick.SetBrightness(sc.Key, v), out var sl);
                     row.ToolTip = sc.Name;
                     if (named)
                     {

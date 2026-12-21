@@ -333,14 +333,21 @@ namespace MacWin.Dock
         readonly Thread brightnessWorker;
         readonly AutoResetEvent brightnessWake = new AutoResetEvent(true);
         readonly Dictionary<string, int> pendingBrightness = new Dictionary<string, int>();   // key -> 0..100
+        // what the slider set, and when: monitors take a few seconds to report a new value,
+        // so for a while a read gives this back instead of the old one (or the slider jumps)
+        readonly Dictionary<string, (double Value, DateTime At)> lastSet = new Dictionary<string, (double, DateTime)>();
+        static readonly TimeSpan TrustSlider = TimeSpan.FromSeconds(4);
         volatile bool readBrightness = true;
 
         public void ReadBrightness() { readBrightness = true; brightnessWake.Set(); }
 
-        public void SetBrightness(Screen s, double v)
+        /// <summary>Called on the UI thread. key: the screen's Key (Screens is replaced on every read).</summary>
+        public void SetBrightness(string key, double v)
         {
-            s.Value = Math.Max(0, Math.Min(1, v));
-            lock (pendingBrightness) pendingBrightness[s.Key] = (int)Math.Round(s.Value * 100);
+            v = Math.Max(0, Math.Min(1, v));
+            foreach (var s in Screens) if (s.Key == key) s.Value = v;
+            lastSet[key] = (v, DateTime.Now);
+            lock (pendingBrightness) pendingBrightness[key] = (int)Math.Round(v * 100);
             brightnessWake.Set();
         }
 
@@ -359,10 +366,9 @@ namespace MacWin.Dock
                 try { now = ReadScreens(); } catch { now = new List<Screen>(); }
                 Post(() =>
                 {
-                    // a screen being dragged keeps the value it is being given
-                    lock (pendingBrightness)
-                        foreach (var s in now)
-                            if (pendingBrightness.TryGetValue(s.Key, out int p)) s.Value = p / 100.0;
+                    // a screen just moved keeps the value it was given
+                    foreach (var s in now)
+                        if (lastSet.TryGetValue(s.Key, out var set) && DateTime.Now - set.At < TrustSlider) s.Value = set.Value;
                     Screens = now;
                     Changed?.Invoke();
                 });
