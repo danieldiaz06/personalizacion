@@ -55,7 +55,7 @@ Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra 
 
 **Uso de Claude**: se lee con la sesión de Claude Code del PC (`%USERPROFILE%\.claude\.credentials.json`). El token solo se envía a `api.anthropic.com` para pedir el porcentaje, cada 3 minutos. Si no hay sesión o ha caducado, el panel lo dice; basta con abrir Claude Code.
 
-**Detalles**: Windows no deja activar su modo avión desde otra app, así que se apagan todas las radios y al desactivarlo se encienden las que estaban encendidas. El ahorro de energía solo se puede cambiar desde Configuración, que es lo que abre su botón. El brillo funciona en la pantalla del portátil y en monitores con DDC/CI. Para los iconos de la bandeja el Dock crea una segunda ventana de bandeja invisible delante de la de Windows: las apps le mandan sus iconos y el Dock se los pasa intactos a la barra de tareas.
+**Detalles**: Windows no deja activar su modo avión desde otra app, así que se apagan todas las radios y al desactivarlo se encienden las que estaban encendidas. El ahorro de energía solo se puede cambiar desde Configuración, que es lo que abre su botón. El brillo tiene un deslizador por pantalla (la del portátil y cada monitor con DDC/CI, con su nombre); con la tapa cerrada solo salen los monitores. Para los iconos de la bandeja el Dock crea una segunda ventana de bandeja invisible delante de la de Windows: las apps le mandan sus iconos y el Dock se los pasa intactos a la barra de tareas.
 
 ## Cómo se usa
 

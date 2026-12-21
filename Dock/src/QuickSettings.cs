@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -315,23 +315,32 @@ namespace MacWin.Dock
         }
 
         // ================================================================ brightness
-        // Laptop screens through WMI; external monitors through DDC/CI (like Twinkle Tray).
-        // Monitors are slow to answer, so reads and writes happen on their own thread.
+        // One slider per screen: the laptop's through WMI, external monitors through DDC/CI
+        // (like Twinkle Tray). The laptop only counts while its screen is on (not with the lid
+        // closed). Monitors are slow to answer, so reads and writes happen on their own thread.
 
-        public bool HasBrightness { get; private set; }
-        public double Brightness { get; private set; }
+        public class Screen
+        {
+            public string Key, Name;
+            public bool Laptop;
+            public double Value;
+        }
+
+        /// <summary>The screens whose brightness can be changed, laptop first.</summary>
+        public IReadOnlyList<Screen> Screens { get; private set; } = new Screen[0];
+        public bool HasBrightness => Screens.Count > 0;
 
         readonly Thread brightnessWorker;
         readonly AutoResetEvent brightnessWake = new AutoResetEvent(true);
-        int pendingBrightness = -1;     // 0..100, or -1
+        readonly Dictionary<string, int> pendingBrightness = new Dictionary<string, int>();   // key -> 0..100
         volatile bool readBrightness = true;
 
         public void ReadBrightness() { readBrightness = true; brightnessWake.Set(); }
 
-        public void SetBrightness(double v)
+        public void SetBrightness(Screen s, double v)
         {
-            Brightness = Math.Max(0, Math.Min(1, v));
-            Interlocked.Exchange(ref pendingBrightness, (int)Math.Round(Brightness * 100));
+            s.Value = Math.Max(0, Math.Min(1, v));
+            lock (pendingBrightness) pendingBrightness[s.Key] = (int)Math.Round(s.Value * 100);
             brightnessWake.Set();
         }
 
@@ -340,71 +349,196 @@ namespace MacWin.Dock
             while (true)
             {
                 brightnessWake.WaitOne();
-                int want = Interlocked.Exchange(ref pendingBrightness, -1);
-                if (want >= 0) { WriteBrightness(want); continue; }
+                Dictionary<string, int> want = null;
+                lock (pendingBrightness)
+                    if (pendingBrightness.Count > 0) { want = new Dictionary<string, int>(pendingBrightness); pendingBrightness.Clear(); }
+                if (want != null) { try { WriteBrightness(want); } catch { } continue; }
                 if (!readBrightness) continue;
                 readBrightness = false;
-                int cur = ReadBrightnessNow();
+                List<Screen> now;
+                try { now = ReadScreens(); } catch { now = new List<Screen>(); }
                 Post(() =>
                 {
-                    bool had = HasBrightness;
-                    HasBrightness = cur >= 0;
-                    if (cur >= 0 && pendingBrightness < 0) Brightness = cur / 100.0;
-                    if (had != HasBrightness || cur >= 0) Changed?.Invoke();
+                    // a screen being dragged keeps the value it is being given
+                    lock (pendingBrightness)
+                        foreach (var s in now)
+                            if (pendingBrightness.TryGetValue(s.Key, out int p)) s.Value = p / 100.0;
+                    Screens = now;
+                    Changed?.Invoke();
                 });
             }
         }
 
-        static int ReadBrightnessNow()
+        static List<Screen> ReadScreens()
         {
+            var list = new List<Screen>();
+            var active = ActiveMonitors();            // instance -> \\.\DISPLAYn, only screens that are on
+            var names = MonitorNames();
+            string laptop = null;
+
             try
             {
                 using (var s = new ManagementObjectSearcher(new ManagementScope(@"root\WMI"), new SelectQuery("WmiMonitorBrightness")))
                     foreach (ManagementObject o in s.Get())
-                        return Convert.ToInt32(o["CurrentBrightness"]);
+                    {
+                        string inst = Instance((string)o["InstanceName"]);
+                        // lid closed (or "second screen only"): the panel is not on the desktop
+                        if (active.Count > 0 && !active.ContainsKey(inst)) continue;
+                        laptop = inst;
+                        list.Add(new Screen { Key = "wmi:" + inst, Name = "Portátil", Laptop = true, Value = Convert.ToInt32(o["CurrentBrightness"]) / 100.0 });
+                        break;
+                    }
             }
             catch { }
-            int v = -1;
-            Ddc((h) => { if (GetMonitorBrightness(h, out uint min, out uint cur, out uint max) && max > min) { v = (int)Math.Round(100.0 * (cur - min) / (max - min)); return true; } return false; });
-            return v;
+
+            Ddc((h, inst, n) =>
+            {
+                if (inst != null && inst == laptop) return;
+                if (GetMonitorBrightness(h, out uint min, out uint cur, out uint max) && max > min)
+                {
+                    string name = inst != null && names.TryGetValue(inst, out var nm) ? nm : "Monitor";
+                    list.Add(new Screen { Key = "ddc:" + (inst ?? n.ToString()), Name = name, Value = (cur - min) / (double)(max - min) });
+                }
+            });
+
+            // two monitors of the same model: number them
+            foreach (var g in list.GroupBy(x => x.Name).Where(g => g.Count() > 1))
+            {
+                int i = 1;
+                foreach (var x in g) x.Name += " " + i++;
+            }
+            return list;
         }
 
-        static void WriteBrightness(int pct)
+        static void WriteBrightness(Dictionary<string, int> want)
         {
+            if (want.Keys.Any(k => k.StartsWith("wmi:")))
+                try
+                {
+                    using (var s = new ManagementObjectSearcher(new ManagementScope(@"root\WMI"), new SelectQuery("WmiMonitorBrightnessMethods")))
+                        foreach (ManagementObject o in s.Get())
+                            if (want.TryGetValue("wmi:" + Instance((string)o["InstanceName"]), out int pct))
+                                o.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)pct });
+                }
+                catch { }
+
+            if (want.Keys.Any(k => k.StartsWith("ddc:")))
+                Ddc((h, inst, n) =>
+                {
+                    if (want.TryGetValue("ddc:" + (inst ?? n.ToString()), out int pct)
+                        && GetMonitorBrightness(h, out uint min, out uint cur, out uint max) && max > min)
+                        SetMonitorBrightness(h, (uint)Math.Round(min + (max - min) * pct / 100.0));
+                });
+        }
+
+        /// <summary>"DISPLAY\BOE0A1B\4&amp;2a5b&amp;0&amp;UID8388688_0" (WMI) or
+        /// "\\?\DISPLAY#BOE0A1B#4&amp;2a5b&amp;0&amp;UID8388688#{guid}" (device interface) to one form.</summary>
+        static string Instance(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (id.StartsWith(@"\\?\")) id = id.Substring(4);
+            var parts = id.Replace('#', '\\').Split('\\');
+            if (parts.Length < 3) return id.ToUpperInvariant();
+            string last = parts[2];
+            int u = last.LastIndexOf('_');
+            if (u > 0 && last.Substring(u + 1).All(char.IsDigit)) last = last.Substring(0, u);
+            return (parts[0] + "\\" + parts[1] + "\\" + last).ToUpperInvariant();
+        }
+
+        /// <summary>Monitors that are on and part of the desktop: instance -> adapter (\\.\DISPLAYn).</summary>
+        static Dictionary<string, string> ActiveMonitors()
+        {
+            var r = new Dictionary<string, string>();
+            var ad = new DISPLAY_DEVICE { cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
+            for (uint i = 0; EnumDisplayDevices(null, i, ref ad, 0); i++, ad.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE)))
+            {
+                if ((ad.StateFlags & DD_ATTACHED_TO_DESKTOP) == 0) continue;
+                var mon = new DISPLAY_DEVICE { cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
+                for (uint j = 0; EnumDisplayDevices(ad.DeviceName, j, ref mon, EDD_GET_DEVICE_INTERFACE_NAME); j++, mon.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE)))
+                {
+                    if ((mon.StateFlags & DD_ACTIVE) == 0) continue;
+                    var inst = Instance(mon.DeviceID);
+                    if (inst != null && !r.ContainsKey(inst)) r[inst] = ad.DeviceName;
+                }
+            }
+            return r;
+        }
+
+        /// <summary>The names the monitors give themselves (EDID), by instance.</summary>
+        static Dictionary<string, string> MonitorNames()
+        {
+            var r = new Dictionary<string, string>();
             try
             {
-                bool done = false;
-                using (var s = new ManagementObjectSearcher(new ManagementScope(@"root\WMI"), new SelectQuery("WmiMonitorBrightnessMethods")))
-                    foreach (ManagementObject o in s.Get()) { o.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)pct }); done = true; }
-                if (done) return;
+                using (var s = new ManagementObjectSearcher(new ManagementScope(@"root\WMI"), new SelectQuery("WmiMonitorID")))
+                    foreach (ManagementObject o in s.Get())
+                    {
+                        var codes = o["UserFriendlyName"] as ushort[];
+                        if (codes == null) continue;
+                        var name = new string(codes.TakeWhile(c => c != 0).Select(c => (char)c).ToArray()).Trim();
+                        if (name.Length > 0) r[Instance((string)o["InstanceName"])] = name;
+                    }
             }
             catch { }
-            // every external monitor that answers DDC/CI
-            Ddc((h) =>
-            {
-                if (GetMonitorBrightness(h, out uint min, out uint cur, out uint max) && max > min)
-                    SetMonitorBrightness(h, (uint)(min + (max - min) * pct / 100.0));
-                return false;
-            });
+            return r;
         }
 
-        /// <summary>Runs f on each physical monitor until it returns true.</summary>
-        static void Ddc(Func<IntPtr, bool> f)
+        /// <summary>Runs f on each physical monitor with its instance (null if unknown) and its position.</summary>
+        static void Ddc(Action<IntPtr, string, int> f)
         {
             var monitors = new List<IntPtr>();
             EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMon, IntPtr hdc, IntPtr rc, IntPtr data) => { monitors.Add(hMon); return true; }, IntPtr.Zero);
+            int n = 0;
             foreach (var hMon in monitors)
             {
-                if (!GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out uint n) || n == 0) continue;
-                var arr = new PHYSICAL_MONITOR[n];
-                if (!GetPhysicalMonitorsFromHMONITOR(hMon, n, arr)) continue;
-                try { foreach (var m in arr) if (f(m.hPhysicalMonitor)) return; }
-                finally { DestroyPhysicalMonitors(n, arr); }
+                // the instances of the screens this HMONITOR shows (more than one when duplicating)
+                var insts = new List<string>();
+                var mi = new MONITORINFOEX { cbSize = Marshal.SizeOf(typeof(MONITORINFOEX)) };
+                if (GetMonitorInfo(hMon, ref mi))
+                {
+                    var mon = new DISPLAY_DEVICE { cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
+                    for (uint j = 0; EnumDisplayDevices(mi.szDevice, j, ref mon, EDD_GET_DEVICE_INTERFACE_NAME); j++, mon.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE)))
+                        if ((mon.StateFlags & DD_ACTIVE) != 0) insts.Add(Instance(mon.DeviceID));
+                }
+
+                if (!GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out uint count) || count == 0) continue;
+                var arr = new PHYSICAL_MONITOR[count];
+                if (!GetPhysicalMonitorsFromHMONITOR(hMon, count, arr)) continue;
+                try
+                {
+                    for (int k = 0; k < arr.Length; k++)
+                        f(arr[k].hPhysicalMonitor, k < insts.Count && insts.Count == arr.Length ? insts[k] : null, n++);
+                }
+                finally { DestroyPhysicalMonitors(count, arr); }
             }
         }
 
         delegate bool MonitorEnumProc(IntPtr hMon, IntPtr hdc, IntPtr rc, IntPtr data);
         [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc cb, IntPtr data);
+
+        const int DD_ATTACHED_TO_DESKTOP = 0x1, DD_ACTIVE = 0x1;
+        const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x1;
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DISPLAY_DEVICE
+        {
+            public int cb;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+            public int StateFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string device, uint index, ref DISPLAY_DEVICE dd, uint flags);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct MONITORINFOEX
+        {
+            public int cbSize;
+            public int l, t, r, b, wl, wt, wr, wb;
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr hMon, ref MONITORINFOEX mi);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct PHYSICAL_MONITOR { public IntPtr hPhysicalMonitor; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string desc; }

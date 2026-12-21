@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -797,8 +797,10 @@ namespace MacWin.Dock
         class Slide { public Grid Track; public Border Fill, Knob; public TextBlock Icon; public double Value; }
 
         Tile wifiTile, btTile, planeTile, accessTile, saverTile, captionsTile;
-        Slide brightSlide, volSlide;
-        FrameworkElement brightRow;
+        Slide volSlide;
+        readonly StackPanel brightBox = new StackPanel();
+        readonly List<(QuickSettings.Screen Screen, Slide Slide)> brightSlides = new List<(QuickSettings.Screen, Slide)>();
+        string brightLayout;
         readonly StackPanel controlsBattery = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBlock audioName = new TextBlock { FontSize = 9.5, Foreground = Faint, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 190, VerticalAlignment = VerticalAlignment.Center };
         bool sliding;
@@ -819,9 +821,7 @@ namespace MacWin.Dock
             controlsStatus.Margin = new Thickness(6, 4, 6, 0);
             page.Children.Add(controlsStatus);
 
-            brightRow = MakeSlider(IcSun, null, v => quick.SetBrightness(v), out brightSlide);
-            brightRow.Margin = new Thickness(4, 8, 4, 0);
-            page.Children.Add(brightRow);
+            page.Children.Add(brightBox);   // one slider per screen, see ShowBrightness
             var volRow = MakeSlider(IcVolume, () => { quick.ToggleMute(); RefreshControls(false); }, v => { quick.SetVolume(v); volSlide.Icon.Text = v <= 0 ? IcMute : IcVolume; }, out volSlide);
             volRow.Margin = new Thickness(4, 8, 4, 0);
             page.Children.Add(volRow);
@@ -974,6 +974,48 @@ namespace MacWin.Dock
             return row;
         }
 
+        /// <summary>A brightness slider for each screen (laptop and monitors), with its name when there are several.
+        /// The rows are only rebuilt when the screens change.</summary>
+        void ShowBrightness()
+        {
+            var screens = quick.Screens;
+            string layout = string.Join("|", screens.Select(x => x.Key + "=" + x.Name));
+            if (layout != brightLayout && !sliding)
+            {
+                brightLayout = layout;
+                brightBox.Children.Clear();
+                brightSlides.Clear();
+                bool named = screens.Count > 1;
+                foreach (var screen in screens)
+                {
+                    var sc = screen;
+                    var row = MakeSlider(IcSun, null, v => quick.SetBrightness(sc, v), out var sl);
+                    row.ToolTip = sc.Name;
+                    if (named)
+                    {
+                        var box = new StackPanel { Margin = new Thickness(4, 6, 4, 0) };
+                        box.Children.Add(new TextBlock { Text = sc.Name, FontSize = 9.5, Foreground = Faint, Margin = new Thickness(26, 0, 4, -2), TextTrimming = TextTrimming.CharacterEllipsis });
+                        box.Children.Add(row);
+                        brightBox.Children.Add(box);
+                    }
+                    else
+                    {
+                        row.Margin = new Thickness(4, 8, 4, 0);
+                        brightBox.Children.Add(row);
+                    }
+                    brightSlides.Add((sc, sl));
+                }
+            }
+            if (sliding) return;
+            foreach (var (sc, sl) in brightSlides)
+            {
+                var now = screens.FirstOrDefault(x => x.Key == sc.Key);
+                if (now == null) continue;
+                sl.Value = now.Value;
+                PlaceSlider(sl);
+            }
+        }
+
         static void PlaceSlider(Slide s)
         {
             double w = Math.Max(0, s.Track.ActualWidth - 14);
@@ -999,8 +1041,7 @@ namespace MacWin.Dock
             SetTile(captionsTile, quick.LiveCaptionsOn, quick.LiveCaptionsOn ? "Activados" : null, quick.HasLiveCaptions);
             ShowControlsStatus();
 
-            brightRow.Visibility = quick.HasBrightness ? Visibility.Visible : Visibility.Collapsed;
-            if (!sliding) { brightSlide.Value = quick.Brightness; PlaceSlider(brightSlide); }
+            ShowBrightness();
             volSlide.Track.Parent.SetValue(OpacityProperty, quick.HasVolume ? 1.0 : 0.4);
             if (!sliding) { volSlide.Value = quick.Muted ? 0 : quick.Volume; PlaceSlider(volSlide); }
             volSlide.Icon.Text = quick.Muted || quick.Volume <= 0 ? IcMute : IcVolume;
