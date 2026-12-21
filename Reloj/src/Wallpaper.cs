@@ -91,14 +91,29 @@ namespace MacWin.Reloj
             return null;
         }
 
+        /// <summary>
+        /// Exists while the desktop shows our picture. If the clock is closed without giving the wallpaper back
+        /// (Windows shuts down, the process is killed), it stays: then Windows' copy is an old clock, not yours.
+        /// </summary>
+        static string OursShown => Path.Combine(Dir, "fondo-puesto");
+
         /// <summary>Call before the clock draws anything: keeps Windows' picture if the registry has no file for it.</summary>
         public static void KeepWindowsCopy()
         {
             try
             {
-                if (RegistryWallpaper() == null && File.Exists(Transcoded)) { Directory.CreateDirectory(Dir); File.Copy(Transcoded, SavedCopy, true); }
+                Directory.CreateDirectory(Dir);
+                // only while Windows' copy is still yours: otherwise the old time would end up under the new one
+                if (!File.Exists(OursShown) && RegistryWallpaper() == null && File.Exists(Transcoded)) File.Copy(Transcoded, SavedCopy, true);
+                File.WriteAllText(OursShown, "");
             }
             catch { }
+        }
+
+        /// <summary>Your wallpaper is back on the desktop: Windows' copy is yours again.</summary>
+        public static void WindowsCopyIsYours()
+        {
+            try { File.Delete(OursShown); } catch { }
         }
 
         public static string WindowsWallpaper() => RegistryWallpaper() ?? (File.Exists(SavedCopy) ? SavedCopy : null);
@@ -418,7 +433,7 @@ namespace MacWin.Reloj
         public static void RestoreWindowsWallpaper()
         {
             string own = WallSettings.WindowsWallpaper();
-            if (own != null) SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, own, 0);
+            if (own != null && SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, own, 0)) WallSettings.WindowsCopyIsYours();
             foreach (var f in new[] { "pantalla0.jpg", "pantalla1.jpg" })
                 try { File.Delete(Path.Combine(WallSettings.Dir, f)); } catch { }
         }
