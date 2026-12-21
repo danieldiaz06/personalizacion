@@ -319,7 +319,7 @@ namespace MacWin.Dock
         {
             switch (t)
             {
-                case "controls": return OpenChrome + 168;
+                case "controls": return OpenChrome + 140 + BrightnessHeight();   // 140: everything but the brightness sliders
                 case "calendar": return OpenChrome + 238;
                 case "apps": return OpenChrome + AppsHeight();
                 default: return OpenChrome + 74;
@@ -974,6 +974,13 @@ namespace MacWin.Dock
             return row;
         }
 
+        /// <summary>How tall the brightness sliders are (one per screen, taller with their names).</summary>
+        double BrightnessHeight()
+        {
+            brightBox.Measure(new Size(PageWidth("controls"), double.PositiveInfinity));
+            return Math.Ceiling(brightBox.DesiredSize.Height);
+        }
+
         /// <summary>A brightness slider for each screen (laptop and monitors), with its name when there are several.
         /// The rows are only rebuilt when the screens change.</summary>
         void ShowBrightness()
@@ -1005,6 +1012,7 @@ namespace MacWin.Dock
                     }
                     brightSlides.Add((sc, sl));
                 }
+                Update();   // the panel grows or shrinks with the sliders
             }
             if (sliding) return;
             foreach (var (sc, sl) in brightSlides)

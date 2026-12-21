@@ -33,7 +33,7 @@ namespace MacWin.Setup
         protected override void StopApp()
         {
             foreach (var p in Process.GetProcessesByName("Dock"))
-                try { p.Kill(); p.WaitForExit(3000); } catch { }
+                try { p.Kill(); p.WaitForExit(20000); } catch { }   // it gives the taskbar back first: can take a while
         }
 
         protected override void AfterInstall(IDictionary<string, bool> options)
