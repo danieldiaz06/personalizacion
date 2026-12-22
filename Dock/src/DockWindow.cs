@@ -92,6 +92,8 @@ namespace MacWin.Dock
         readonly List<Cell> cells = new List<Cell>();
         readonly DockPreview preview = new DockPreview();
         readonly SystemPanel panel;
+        readonly AppMenu menu;
+        WinKey winKey;
         readonly Cell statusCell;
         Cell previewFor;
         double previewWait, previewAway;
@@ -124,6 +126,9 @@ namespace MacWin.Dock
             panel = new SystemPanel(DockApp.ShotMode);
             panel.DockTop = () => SystemParameters.PrimaryScreenHeight - Bottom - PlateH;
             statusCell = new Cell { Kind = "status", Root = panel.Bar };
+            menu = new AppMenu(settings, panel.DockTop, () => { settings.Save(); SyncTaskbar(); shape = ""; Refresh(); });
+            // the Dock never takes the focus, so a click on it doesn't close the menu by itself (its own icon toggles it)
+            PreviewMouseDown += (s, e) => { if (menu.IsOpen && !cells.Any(c => c.Kind == "launcher" && c.Root.IsMouseOver)) menu.CloseMenu(); };
             ApplySize();
 
             area.ColumnDefinitions.Add(sideL);
@@ -177,8 +182,12 @@ namespace MacWin.Dock
             new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (s, e) => Watch(), Dispatcher);
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (s, e) => PreviewTick(), Dispatcher);
             preview.Done += ClosePreview;
-            Closed += (s, e) => { preview.Close(); panel.Close(); };
+            Closed += (s, e) => { preview.Close(); panel.Close(); menu.Close(); };
             SyncTaskbar();
+            // the menu's list of apps, once the Dock is up
+            var warm = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(4) };
+            warm.Tick += (s, e) => { warm.Stop(); if (settings.OwnMenu) menu.Read(); };
+            warm.Start();
         }
 
         /// <summary>Pins the Dock's apps to the Windows taskbar too (in the background).</summary>
@@ -489,7 +498,11 @@ namespace MacWin.Dock
         void Click(Cell c, bool newWindow)
         {
             ClosePreview();
-            if (c.Kind == "launcher") { Native.SendKeys(Native.VK_LWIN); return; }   // the Start menu
+            if (c.Kind == "launcher")
+            {
+                if (settings.OwnMenu) ToggleMenu(); else Native.SendKeys(Native.VK_LWIN);   // ours, or the Start menu
+                return;
+            }
             var it = c.Item;
             if (it == null) return;
             if (!it.Running || newWindow) { DockApps.LaunchNew(it); Bounce(c); return; }
@@ -499,6 +512,12 @@ namespace MacWin.Dock
             if (i < 0) Native.Activate(it.Windows[0].Handle);                             // bring it to the front
             else if (it.Windows.Count > 1) Native.Activate(it.Windows[(i + 1) % it.Windows.Count].Handle);   // next window
             else Native.ShowWindow(fg, Native.SW_MINIMIZE);                               // already in front: minimize
+        }
+
+        void ToggleMenu()
+        {
+            if (!menu.IsOpen) { ClosePreview(); HideTip(); panel.ClosePanel(); SetShown(true); }
+            menu.Toggle();
         }
 
         static void OpenFolder(string path)
@@ -760,6 +779,9 @@ namespace MacWin.Dock
         {
             if (settings.HideTaskbar && !taskbarHidden) { WinTaskbar.Hide(); taskbarHidden = true; }
             else if (!settings.HideTaskbar && taskbarHidden) { WinTaskbar.Show(); taskbarHidden = false; }
+            bool key = settings.OwnMenu && settings.MenuWithWinKey;
+            if (key && winKey == null) winKey = new WinKey(() => Dispatcher.BeginInvoke(new Action(ToggleMenu)));
+            else if (!key && winKey != null) { winKey.Dispose(); winKey = null; }
             // only "always visible" keeps a strip of the screen; in the other modes windows use all of it
             if (settings.AutoHide || settings.SmartHide) RemoveAppBar(); else RegisterAppBar();
             // hiding is up to Track, once the mouse has left
@@ -769,6 +791,8 @@ namespace MacWin.Dock
         /// <summary>Puts everything back as it was (on exit).</summary>
         public void Restore()
         {
+            winKey?.Dispose();
+            winKey = null;
             RemoveAppBar();
             if (taskbarHidden) { WinTaskbar.Show(); taskbarHidden = false; }
         }
@@ -901,12 +925,12 @@ namespace MacWin.Dock
             trackClock.Restart();
             if (FullScreen.Active)
             {
-                if (shown) { SetShown(false); panel.ClosePanel(); }
+                if (shown) { SetShown(false); panel.ClosePanel(); menu.CloseMenu(); }
                 hiding.Reset();
                 return;
             }
             bool canHide = settings.AutoHide || settings.SmartHide;
-            if (!canHide || settingsWin != null || panel.Busy) { SetShown(true); hiding.Reset(); return; }
+            if (!canHide || settingsWin != null || panel.Busy || menu.IsOpen) { SetShown(true); hiding.Reset(); return; }
             if (!Native.GetCursorPos(out var pt)) return;
             // looking at the windows costs more than looking at the mouse: less often
             if (!settings.AutoHide && (coverAge += ms) >= 100) { coverAge = 0; covering = Covered(); }
@@ -999,6 +1023,13 @@ namespace MacWin.Dock
         {
             frozen = true;
             panel.Shot(file, what);
+        }
+
+        /// <summary>Dock.exe --menu-shot file.png [search]: a picture of the apps menu.</summary>
+        public void ShotMenu(string file, string query)
+        {
+            frozen = true;
+            menu.Shot(file, query);
         }
 
         public void ShotSettings(string file)

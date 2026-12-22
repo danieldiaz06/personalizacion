@@ -63,6 +63,10 @@ namespace MacWin.Dock
         public bool SyncTaskbar { get; set; } = true;
         /// <summary>What the Dock copied to the taskbar (see <see cref="TaskbarPins"/>): only that is taken out of it.</summary>
         public List<string> TaskbarCopied { get; set; } = new List<string>();
+        /// <summary>The "Apps" icon opens the Dock's own menu (false: the Windows Start menu).</summary>
+        public bool OwnMenu { get; set; } = true;
+        /// <summary>The Windows key opens the Dock's menu too.</summary>
+        public bool MenuWithWinKey { get; set; } = true;
         public bool Initialized { get; set; }
 
         public static readonly string Dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dock");
@@ -299,7 +303,7 @@ namespace MacWin.Dock
         }
 
         /// <summary>A pin's own picture: the biggest frame of the .ico (or the .png).</summary>
-        static ImageSource Picture(string path)
+        internal static ImageSource Picture(string path)
         {
             if (icons.TryGetValue("file:" + path, out var img)) return img;
             if (!File.Exists(path)) return null;
@@ -444,9 +448,14 @@ namespace MacWin.Dock
             }
             catch (Exception e)
             {
-                try { Directory.CreateDirectory(DockSettings.Dir); File.AppendAllText(System.IO.Path.Combine(DockSettings.Dir, "errores.log"), DateTime.Now + "  No se pudo abrir " + file + " " + args + ": " + e.Message + Environment.NewLine); } catch { }
+                LogError("No se pudo abrir " + file + " " + args + ": " + e.Message);
                 return false;
             }
+        }
+
+        internal static void LogError(string text)
+        {
+            try { Directory.CreateDirectory(DockSettings.Dir); File.AppendAllText(System.IO.Path.Combine(DockSettings.Dir, "errores.log"), DateTime.Now + "  " + text + Environment.NewLine); } catch { }
         }
 
         /// <summary>A new window of an open app that isn't pinned (start its program again).</summary>

@@ -18,12 +18,26 @@ Descarga `DockSetup.exe` de la [última versión](https://github.com/danieldiaz0
 
 De izquierda a derecha:
 
-- **Apps**: abre el menú Inicio de Windows.
+- **Apps**: abre el menú de apps del Dock (ver abajo).
 - **Apps del Dock**: la primera vez, lo que tenías anclado a la barra de tareas.
 - **Apps abiertas** que no están en el Dock, tras una línea.
 - **La zona del sistema**, tras otra línea, como el extremo derecho de la barra de tareas de Windows (ver abajo).
 
 Los **puntos** debajo indican cuántas ventanas tiene abiertas la app (uno por ventana, hasta tres). Al dejar el ratón sobre una app abierta aparece, como en la barra de Windows, una **vista previa en directo de cada ventana** con su título: clic para traerla al frente, × o clic central para cerrarla.
+
+## El menú de apps
+
+Sustituye al menú Inicio. Se abre en el centro de la pantalla con el icono **Apps** o con la **tecla Windows**:
+
+- **Buscar**: escribe nada más abrirlo. No distingue acentos, vale el principio de cualquier palabra y también las iniciales (`vsc` → Visual Studio Code). La última opción busca archivos con ese nombre en tu carpeta de usuario.
+- **Más usadas**: las que más abres y no están ya en el Dock. Sale del recuento que lleva Windows y de lo que abres desde el menú (`%APPDATA%\Dock\menu.json`); no sale del PC.
+- **Todas las apps**, por orden alfabético y con los iconos del Dock.
+- **Clic derecho** en una app: abrir, ejecutar como administrador, añadir o quitar del Dock, mostrar en la carpeta y desinstalar.
+- Abajo, Configuración y **energía**: bloquear, suspender, cerrar sesión, reiniciar y apagar.
+
+Con el teclado: flechas para moverse, Intro para abrir, Esc para borrar la búsqueda o cerrar.
+
+La tecla Windows solo cuenta si se pulsa sola: Win+E, Win+L y las demás siguen igual, y no hace nada en juegos a pantalla completa. El menú Inicio de Windows sigue en `Ctrl+Esc`, y en *Ajustes del Dock* se puede volver a él del todo.
 
 ## La zona del sistema
 
@@ -110,6 +124,8 @@ Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), l
 - `src\HideLogic.cs`: cuándo se esconde y cuándo vuelve.
 - `src\DockIcons.cs`: los iconos en formato macOS (forma, placa y color).
 - `src\DockSettingsWindow.cs`: la ventana de ajustes.
+- `src\AppMenu.cs`: el menú de apps.
+- `src\WinKey.cs`: la tecla Windows.
 - `src\SystemPanel.cs`: la zona del sistema, sus ventanas y los avisos.
 - `src\Media.cs`, `src\QuickSettings.cs`, `src\TrayIcons.cs`, `src\ClaudeUsage.cs`, `src\SystemServices.cs`: lo que suena, la configuración rápida, los iconos de la bandeja, el uso de Claude, la batería y los ajustes de la zona.
 - `src\DockModel.cs`: ajustes, apps del Dock y ventanas abiertas agrupadas por app.
@@ -117,7 +133,7 @@ Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), l
 - `Shared\WinTaskbar.cs`: esconder y devolver la barra de tareas de Windows (lo usa también el desinstalador).
 - `setup\DockSetup.cs`: el instalador.
 
-Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana. Con `--tile claro|oscuro|color`, `--opaque`, `--edge` o `--expanded` se prueba un aspecto sin guardarlo.
+Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana; `Dock.exe --menu-shot captura.png [búsqueda]`, la del menú de apps. Con `--tile claro|oscuro|color`, `--opaque`, `--edge` o `--expanded` se prueba un aspecto sin guardarlo.
 
 ## Compilar
 

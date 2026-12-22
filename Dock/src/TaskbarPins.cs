@@ -100,7 +100,7 @@ namespace MacWin.Dock
         // ---------------------------------------------------------------- the Start menu's apps
 
         /// <summary>Every item of shell:AppsFolder: its id and the program it opens (none for Store apps).</summary>
-        static List<DockPin> StartApps()
+        internal static List<DockPin> StartApps()
         {
             var list = new List<DockPin>();
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));

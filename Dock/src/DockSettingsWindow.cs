@@ -112,6 +112,10 @@ namespace MacWin.Dock
             Line(beh);
             AddToggle(beh, "Saltos al abrir una app", null, () => s.Animations, v => s.Animations = v);
             Line(beh);
+            AddChoice(beh, "El icono Apps abre", new[] { ("El menú del Dock", "own"), ("El menú Inicio", "start") },
+                () => s.OwnMenu ? "own" : "start", v => { s.OwnMenu = v == "own"; dock.ApplyBehaviour(); });
+            AddToggle(beh, "Abrirlo también con la tecla Windows", null, () => s.OwnMenu && s.MenuWithWinKey, v => { if (s.OwnMenu) s.MenuWithWinKey = v; dock.ApplyBehaviour(); });
+            Line(beh);
             AddToggle(beh, "Ocultar la barra de tareas de Windows", null, () => s.HideTaskbar, v => { s.HideTaskbar = v; dock.ApplyBehaviour(); });
             Line(beh);
             AddToggle(beh, "Anclar las apps del Dock a la barra de tareas", null, () => s.SyncTaskbar, v => { s.SyncTaskbar = v; dock.SyncTaskbar(); });
@@ -155,6 +159,7 @@ namespace MacWin.Dock
             s.Magnify = d.Magnify; s.MagnifyScale = d.MagnifyScale; s.IconScale = d.IconScale;
             s.IconShape = d.IconShape; s.IconTile = d.IconTile; s.IconFill = d.IconFill; s.Animations = d.Animations; s.Slide = d.Slide;
             s.Translucent = d.Translucent; s.Floating = d.Floating; s.Expanded = d.Expanded;
+            s.OwnMenu = d.OwnMenu; s.MenuWithWinKey = d.MenuWithWinKey;
             dock.SetDockSize(d.IconSize);
             dock.ApplyWidth();
             dock.ApplyBehaviour();

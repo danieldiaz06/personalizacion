@@ -25,7 +25,7 @@ o pedía permisos de administrador, o mandaba datos a quién sabe dónde. Cada a
 <tr>
 <td align="center" width="50%" valign="top">
 <a href="Dock"><img src="Dock/assets/icono.png" width="88" alt=""><br><b>Dock</b></a><br>
-Un Dock al estilo de macOS que sustituye a la barra de tareas: ampliación, vistas previas de
+Un Dock al estilo de macOS que sustituye a la barra de tareas y al menú Inicio: buscador de apps, ampliación, vistas previas de
 ventanas, música, controles rápidos, bandeja del sistema y el uso de Claude.
 </td>
 <td align="center" width="50%" valign="top">

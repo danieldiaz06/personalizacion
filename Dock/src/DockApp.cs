@@ -25,6 +25,9 @@ namespace MacWin.Dock
             // --panel-shot file.png tab: the system panel open on a tab (music, controls, calendar, apps, claude, timer, shelf, battery)
             int pshot = Array.IndexOf(args, "--panel-shot");
             if (shot < 0 && pshot >= 0) shot = pshot;
+            // --menu-shot file.png [search]: the apps menu
+            int mshot = Array.IndexOf(args, "--menu-shot");
+            if (shot < 0 && mshot >= 0) shot = mshot;
             ShotMode = shot >= 0;
             // --tile claro|oscuro|color: try an appearance in the picture without saving it
             int tile = Array.IndexOf(args, "--tile");
@@ -47,7 +50,8 @@ namespace MacWin.Dock
                 dock.Show();
                 if (ShotMode && args.Length > shot + 1)
                 {
-                    if (pshot >= 0) dock.ShotPanel(args[shot + 1], args.Length > shot + 2 ? args[shot + 2] : "music");
+                    if (mshot >= 0) dock.ShotMenu(args[shot + 1], args.Length > shot + 2 ? args[shot + 2] : null);
+                    else if (pshot >= 0) dock.ShotPanel(args[shot + 1], args.Length > shot + 2 ? args[shot + 2] : "music");
                     else if (sshot >= 0) dock.ShotSettings(args[shot + 1]); else dock.Shot(args[shot + 1]);
                 }
             };

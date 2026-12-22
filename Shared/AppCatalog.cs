@@ -35,10 +35,7 @@ namespace MacWin
                     string name = item.Name;
                     string path = item.Path;
                     if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(path)) continue;
-                    string lower = name.ToLowerInvariant();
-                    if (lower.Contains("uninstall") || lower.Contains("desinstalar")) continue;
-                    if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase) || path.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (path.EndsWith(".chm", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (IsNoise(name, path)) continue;
                     list.Add(new AppEntry { Name = name, ShellPath = path });
                 }
             }
@@ -48,6 +45,16 @@ namespace MacWin
             cache = list;
             cacheTime = DateTime.Now;
             return list;
+        }
+
+        /// <summary>Uninstallers, web links and manuals: in Windows' list, but not apps.</summary>
+        public static bool IsNoise(string name, string path)
+        {
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(path)) return true;
+            string lower = name.ToLowerInvariant();
+            if (lower.Contains("uninstall") || lower.Contains("desinstalar")) return true;
+            if (path.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return true;
+            return new[] { ".url", ".chm", ".txt", ".pdf" }.Any(x => path.EndsWith(x, StringComparison.OrdinalIgnoreCase));
         }
 
         public static void Launch(AppEntry app)

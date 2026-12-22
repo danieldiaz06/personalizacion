@@ -23,7 +23,7 @@ all share the same style, icons and base code. The apps' UI is in Spanish.
 
 | | App | What it does |
 |---|---|---|
-| <img src="Dock/assets/icono.png" width="48" alt=""> | [**Dock**](Dock/README.en.md) | A macOS-style Dock that replaces the taskbar: magnification, live window previews, now playing, quick settings, tray icons and Claude usage. |
+| <img src="Dock/assets/icono.png" width="48" alt=""> | [**Dock**](Dock/README.en.md) | A macOS-style Dock that replaces the taskbar and the Start menu: app search, magnification, live window previews, now playing, quick settings, tray icons and Claude usage. |
 | <img src="Reloj/assets/icono.png" width="48" alt=""> | [**Reloj**](Reloj/README.en.md) (Clock) | The time inside your wallpaper, with the photo's subject in front of the digits, like the iPhone lock screen. |
 
 ## Install
