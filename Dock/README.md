@@ -27,6 +27,8 @@ Los **puntos** debajo indican cuántas ventanas tiene abiertas la app (uno por v
 
 ## El menú de apps
 
+![El menú de apps: abierto y buscando «re»](docs/screenshots/menu.png)
+
 Sustituye al menú Inicio. Se abre en el centro de la pantalla con el icono **Apps** o con la **tecla Windows**:
 
 - **Buscar**: escribe nada más abrirlo. No distingue acentos, vale el principio de cualquier palabra y también las iniciales (`vsc` → Visual Studio Code). La última opción busca archivos con ese nombre en tu carpeta de usuario.
@@ -133,7 +135,7 @@ Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), l
 - `Shared\WinTaskbar.cs`: esconder y devolver la barra de tareas de Windows (lo usa también el desinstalador).
 - `setup\DockSetup.cs`: el instalador.
 
-Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana; `Dock.exe --menu-shot captura.png [búsqueda]`, la del menú de apps. Con `--tile claro|oscuro|color`, `--opaque`, `--edge` o `--expanded` se prueba un aspecto sin guardarlo.
+Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana; `Dock.exe --menu-shot captura.png [búsqueda]`, la del menú de apps (con `--demo`, solo apps de ejemplo). Con `--tile claro|oscuro|color`, `--opaque`, `--edge` o `--expanded` se prueba un aspecto sin guardarlo.
 
 ## Compilar
 

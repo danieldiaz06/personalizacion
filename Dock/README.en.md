@@ -8,6 +8,8 @@
 
 ![Dock](docs/screenshots/dock.png)
 
+![The apps menu: open, and searching for "re"](docs/screenshots/menu.png)
+
 ## Features
 
 - **Its own apps menu** instead of Start, from the Apps icon or the Windows key: search (also by initials), most used apps, all apps and power options.

@@ -50,7 +50,7 @@ namespace MacWin.Dock
                 dock.Show();
                 if (ShotMode && args.Length > shot + 1)
                 {
-                    if (mshot >= 0) dock.ShotMenu(args[shot + 1], args.Length > shot + 2 ? args[shot + 2] : null);
+                    if (mshot >= 0) dock.ShotMenu(args[shot + 1], args.Length > shot + 2 && !args[shot + 2].StartsWith("--") ? args[shot + 2] : null);
                     else if (pshot >= 0) dock.ShotPanel(args[shot + 1], args.Length > shot + 2 ? args[shot + 2] : "music");
                     else if (sshot >= 0) dock.ShotSettings(args[shot + 1]); else dock.Shot(args[shot + 1]);
                 }

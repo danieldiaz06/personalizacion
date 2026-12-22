@@ -127,7 +127,7 @@ namespace MacWin.Dock
             body.Margin = new Thickness(17, 0, 0, 8);
 
             var foot = new DockPanel { LastChildFill = false, Margin = new Thickness(18, 6, 12, 8) };
-            var who = new TextBlock { Text = Environment.UserName, Foreground = Theme.TextDim, VerticalAlignment = VerticalAlignment.Center };
+            var who = new TextBlock { Text = Demo ? "Usuario" : Environment.UserName, Foreground = Theme.TextDim, VerticalAlignment = VerticalAlignment.Center };
             foot.Children.Add(who);
             var power = FootButton(Theme.G_Power, "Energía", null);
             power.MouseLeftButtonUp += (s, e) => { PowerMenu(power); e.Handled = true; };
@@ -294,7 +294,7 @@ namespace MacWin.Dock
                 try
                 {
                     var list = TaskbarPins.StartApps()
-                        .Where(a => !AppCatalog.IsNoise(a.Name, a.AppId))
+                        .Where(a => !AppCatalog.IsNoise(a.Name, a.AppId) && (!Demo || DemoApps.Contains(a.Name)))
                         .GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
                         .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
                         .Select(a => { string plain = PlainText(a.Name); return new App { Id = a.AppId, Name = a.Name, Plain = plain, Initials = string.Concat(Words(plain).Select(w => w[0])), Info = a }; })
@@ -382,6 +382,7 @@ namespace MacWin.Dock
         /// <summary>The most opened apps that aren't already in the Dock.</summary>
         List<App> Frequent()
         {
+            if (Demo) return DemoTop.Select(n => apps.FirstOrDefault(a => a.Name == n)).Where(a => a != null).ToList();
             Usage.Load();
             return apps.Select(a => new { a, n = Usage.Of(a.Id) }).Where(x => x.n > 0).OrderByDescending(x => x.n)
                 .Select(x => x.a).Where(a => PinOf(a) == null).Take(Columns).ToList();
@@ -552,7 +553,15 @@ namespace MacWin.Dock
             OpenContext(m, c.Root);
         }
 
-        // =================================================================== test mode: Dock.exe --menu-shot file.png [search]
+        // =================================================================== test mode: Dock.exe --menu-shot file.png [search] [--demo]
+
+        /// <summary>--demo: for the pictures of the README, only well known apps, no user name and no background.</summary>
+        static readonly bool Demo = DockApp.ShotMode && Environment.GetCommandLineArgs().Contains("--demo");
+        static readonly string[] DemoTop = { "Google Chrome", "Visual Studio Code", "Spotify", "Terminal", "Word", "Obsidian", "Calculadora" };
+        static readonly string[] DemoApps = DemoTop.Concat(new[] {
+            "Administrador de tareas", "Bloc de notas", "Calendario", "Claude", "Configuración", "Docker Desktop", "Excel", "Explorador de archivos", "Fotos",
+            "Git Bash", "GitHub Desktop", "Herramienta Recortes", "Microsoft Store", "Notas", "OBS Studio", "Paint", "PowerPoint", "Recordatorios", "Reloj",
+            "Reproductor multimedia", "Seguridad de Windows", "Steam", "VLC media player" }).ToArray();
 
         public void Shot(string file, string query)
         {
@@ -576,7 +585,7 @@ namespace MacWin.Dock
                     var dv = new DrawingVisual();
                     using (var dc = dv.RenderOpen())
                     {
-                        dc.DrawRectangle(new LinearGradientBrush(Theme.Col("#8796AB"), Theme.Col("#B7C3D3"), 90), null, new Rect(0, 0, w, h));
+                        if (!Demo) dc.DrawRectangle(new LinearGradientBrush(Theme.Col("#8796AB"), Theme.Col("#B7C3D3"), 90), null, new Rect(0, 0, w, h));
                         dc.DrawRectangle(new VisualBrush(card), null, new Rect(Shadow, Shadow, card.ActualWidth, card.ActualHeight));
                     }
                     bmp.Render(dv);
