@@ -11,8 +11,8 @@ namespace MacWin.Dock
         /// <summary>Running only to take a picture (--shot): don't touch the taskbar or the screen space.</summary>
         public static bool ShotMode;
         public static string ShotTile;
-        /// <summary>--opaque / --edge: try the solid plate or the Dock on the edge in the picture without saving it.</summary>
-        public static bool ShotOpaque, ShotEdge;
+        /// <summary>--opaque / --edge / --expanded: try the solid plate, the Dock on the edge or from side to side in the picture without saving it.</summary>
+        public static bool ShotOpaque, ShotEdge, ShotExpanded;
 
         [STAThread]
         public static int Main(string[] args)
@@ -31,6 +31,7 @@ namespace MacWin.Dock
             if (ShotMode && tile >= 0 && args.Length > tile + 1) ShotTile = args[tile + 1];
             ShotOpaque = Array.IndexOf(args, "--opaque") >= 0;
             ShotEdge = Array.IndexOf(args, "--edge") >= 0;
+            ShotExpanded = Array.IndexOf(args, "--expanded") >= 0;
             if (!ShotMode)
             {
                 mutex = new Mutex(true, "MacDock.Instance." + Environment.UserName, out bool first);

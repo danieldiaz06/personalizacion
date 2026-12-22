@@ -68,6 +68,9 @@ namespace MacWin.Dock
         readonly Grid area = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
         readonly Border plate = new Border { VerticalAlignment = VerticalAlignment.Bottom };
         readonly StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 8, 0) };
+        // expanded: the apps stay in the middle and the system area goes here, at the right end
+        readonly StackPanel tail = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+        readonly ColumnDefinition sideL = new ColumnDefinition(), sideR = new ColumnDefinition();
         readonly TranslateTransform slide = new TranslateTransform();
         readonly Canvas overlay = new Canvas { IsHitTestVisible = false };
         readonly Border tip = new Border { Background = Theme.Br("#F2000000"), BorderBrush = Theme.Br("#26FFFFFF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4, 10, 5), Opacity = 0 };
@@ -104,6 +107,7 @@ namespace MacWin.Dock
         {
             if (DockApp.ShotMode && DockApp.ShotOpaque) settings.Translucent = false;
             if (DockApp.ShotMode && DockApp.ShotEdge) settings.Floating = false;
+            if (DockApp.ShotMode && DockApp.ShotExpanded) settings.Expanded = true;
             Theme.ApplyWindowDefaults(this);
             // icons and plate on whole pixels: a picture half a pixel off is drawn blurred
             UseLayoutRounding = true;
@@ -122,8 +126,17 @@ namespace MacWin.Dock
             statusCell = new Cell { Kind = "status", Root = panel.Bar };
             ApplySize();
 
+            area.ColumnDefinitions.Add(sideL);
+            area.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            area.ColumnDefinitions.Add(sideR);
+            Grid.SetColumnSpan(plate, 3);
+            Grid.SetColumn(row, 1);
+            Grid.SetColumn(tail, 2);
+            // the apps are centred on the screen while they fit beside the system area
+            tail.SizeChanged += (s, e) => { if (settings.Expanded) sideR.MinWidth = TailWidth; };
             area.Children.Add(plate);
             area.Children.Add(row);
+            area.Children.Add(tail);
             area.RenderTransform = slide;
             area.Background = Brushes.Transparent;
             area.MouseMove += (s, e) =>
@@ -159,8 +172,8 @@ namespace MacWin.Dock
             if (DockApp.ShotMode && DockApp.ShotTile != null) settings.IconTile = DockApp.ShotTile;
             Refresh();
             if (DockApp.ShotMode) return;
-            new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (s, e) => Refresh(), Dispatcher);
-            new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
+            new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (s, e) => { Refresh(); KeepStrip(); }, Dispatcher);
+            new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
             new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (s, e) => Watch(), Dispatcher);
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (s, e) => PreviewTick(), Dispatcher);
             preview.Done += ClosePreview;
@@ -200,14 +213,15 @@ namespace MacWin.Dock
         void Rebuild()
         {
             row.Children.Clear();
+            tail.Children.Clear();
             cells.Clear();
             Add(MakeCell("launcher", DockIcons.Launcher(), "Apps", null));
             foreach (var i in items.Where(i => i.Pin != null)) Add(MakeCell("app", i.Icon, i.Name, i));
             var open = items.Where(i => i.Pin == null).ToList();
             if (open.Count > 0) { Add(Separator()); foreach (var i in open) Add(MakeCell("app", i.Icon, i.Name, i)); }
             // the system area, like the right end of the Windows taskbar
-            Add(Separator());
-            Add(statusCell);
+            if (settings.Expanded) { cells.Add(statusCell); tail.Children.Add(statusCell.Root); }
+            else { Add(Separator()); Add(statusCell); }
             if (hovered != null) { hovered = null; HideTip(); }
             lastPx = IconPx;
         }
@@ -246,9 +260,15 @@ namespace MacWin.Dock
             plate.Height = PlateH;
             row.Margin = new Thickness(RowPad, 0, RowPad, 0);
             double radius = Math.Round(Base * 0.42);
-            area.Margin = new Thickness(0, 0, 0, Bottom);
-            plate.CornerRadius = settings.Floating ? new CornerRadius(radius) : new CornerRadius(radius, radius, 0, 0);
-            plate.BorderThickness = settings.Floating ? new Thickness(1) : new Thickness(1, 1, 1, 0);
+            bool wide = settings.Expanded;
+            double side = wide && settings.Floating ? Bottom : 0;
+            area.Margin = new Thickness(side, 0, side, Bottom);
+            area.HorizontalAlignment = wide ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+            sideL.Width = sideR.Width = wide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+            sideR.MinWidth = wide ? TailWidth : 0;
+            tail.Margin = new Thickness(0, 0, wide ? RowPad : 0, 0);
+            plate.CornerRadius = settings.Floating ? new CornerRadius(radius) : wide ? new CornerRadius(0) : new CornerRadius(radius, radius, 0, 0);
+            plate.BorderThickness = settings.Floating ? new Thickness(1) : wide ? new Thickness(0, 1, 0, 0) : new Thickness(1, 1, 1, 0);
             plate.Background = settings.Translucent ? PlateGlass : PlateSolid;
             plate.BorderBrush = settings.Translucent ? BorderGlass : BorderSolid;
             panel.SetLook(settings.Translucent);
@@ -349,8 +369,11 @@ namespace MacWin.Dock
         {
             if (!settings.Magnify || menuOpen) return;
             // work on the positions the icons have at rest, so the effect doesn't feed on itself
-            double total = 2 * RowPad + cells.Sum(c => c.Kind == "sep" ? 15 : c.Kind == "status" ? StatusWidth : Base + 2 * Gap);
+            bool wide = settings.Expanded;   // then the system area isn't in the row
+            double total = 2 * RowPad + cells.Sum(c => c.Kind == "sep" ? 15 : c.Kind == "status" ? (wide ? 0 : StatusWidth) : Base + 2 * Gap);
             double left = ActualWidth / 2 - total / 2 + RowPad;
+            // many apps: the system area pushes them to the left
+            if (wide) left = Math.Min(left, ActualWidth - area.Margin.Right - TailWidth - total + RowPad);
             foreach (var c in cells)
             {
                 if (c.Kind == "sep") { left += 15; continue; }
@@ -367,6 +390,8 @@ namespace MacWin.Dock
         }
 
         double StatusWidth => statusCell.Root.ActualWidth + statusCell.Root.Margin.Left + statusCell.Root.Margin.Right;
+
+        double TailWidth => tail.ActualWidth + RowPad;
 
         void Unmagnify()
         {
@@ -637,12 +662,14 @@ namespace MacWin.Dock
         {
             var m = new ContextMenu();
             // when to hide: three choices, only one on
-            Mode(m, "Mostrar siempre", !settings.AutoHide && !settings.SmartHide, false, false);
+            Mode(m, "Fijo (las ventanas se ajustan)", !settings.AutoHide && !settings.SmartHide, false, false);
             Mode(m, "Ocultar si una ventana lo tapa", settings.SmartHide, false, true);
             Mode(m, "Ocultar siempre", settings.AutoHide, true, false);
             m.Items.Add(new Separator());
+            Check(m, "Ocupar todo el ancho", settings.Expanded, v => { settings.Expanded = v; ApplyWidth(); });
+            m.Items.Add(new Separator());
             Check(m, "Ampliación", settings.Magnify, v => settings.Magnify = v);
-            Check(m, "Animaciones", settings.Animations, v => settings.Animations = v);
+            Check(m, "Saltos al abrir una app", settings.Animations, v => settings.Animations = v);
             m.Items.Add(new Separator());
             Check(m, "Translúcido", settings.Translucent, v => settings.Translucent = v);
             Check(m, "Flotante", settings.Floating, v => settings.Floating = v);
@@ -708,6 +735,13 @@ namespace MacWin.Dock
             foreach (var c in cells) if (c.Kind != "sep") PlaceInCell(c);
         }
 
+        /// <summary>Compact or from side to side: the system area changes place.</summary>
+        public void ApplyWidth()
+        {
+            Relayout();
+            Redraw();
+        }
+
         /// <summary>Shape or tile of the icons changed: draw them again.</summary>
         public void Redraw()
         {
@@ -728,7 +762,8 @@ namespace MacWin.Dock
             else if (!settings.HideTaskbar && taskbarHidden) { WinTaskbar.Show(); taskbarHidden = false; }
             // only "always visible" keeps a strip of the screen; in the other modes windows use all of it
             if (settings.AutoHide || settings.SmartHide) RemoveAppBar(); else RegisterAppBar();
-            SetShown(!settings.AutoHide && !(settings.SmartHide && Covered()));
+            // hiding is up to Track, once the mouse has left
+            if (!settings.AutoHide && !settings.SmartHide) SetShown(true);
         }
 
         /// <summary>Puts everything back as it was (on exit).</summary>
@@ -762,6 +797,37 @@ namespace MacWin.Dock
             Native.SHAppBarMessage(Native.ABM_QUERYPOS, ref d);
             d.rc.Top = d.rc.Bottom - (int)Math.Round((PlateH + Bottom + 4) * dpi);
             Native.SHAppBarMessage(Native.ABM_SETPOS, ref d);
+            reservedTop = d.rc.Top;
+        }
+
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool WorkArea(int action, int param, ref RECT r, int flags);
+        const int SPI_SETWORKAREA = 0x2F, SPI_GETWORKAREA = 0x30, SPIF_SENDCHANGE = 2;
+        int reservedTop, stripLost;
+        bool stripForced;
+
+        /// <summary>
+        /// Windows sometimes accepts the reserved strip and doesn't apply it: windows then go behind the Dock.
+        /// If it is missing twice in a row, ask for it again; if that doesn't do it, set the work area ourselves.
+        /// </summary>
+        void KeepStrip()
+        {
+            if (!appBar || FullScreen.Active) { stripLost = 0; return; }
+            var r = new RECT();
+            if (!WorkArea(SPI_GETWORKAREA, 0, ref r, 0) || r.Bottom <= reservedTop + 1) { stripLost = 0; return; }
+            stripLost++;
+            if (stripLost == 2)
+            {
+                RemoveAppBar();
+                RegisterAppBar();
+                Log("franja perdida (delante: " + Native.ClassName(Native.GetForegroundWindow()) + "): pedida otra vez");
+            }
+            else if (stripLost >= 3)
+            {
+                stripLost = 0;
+                r.Bottom = reservedTop;
+                stripForced = WorkArea(SPI_SETWORKAREA, 0, ref r, SPIF_SENDCHANGE);
+                Log("franja perdida: puesta a mano");
+            }
         }
 
         void RemoveAppBar()
@@ -770,6 +836,13 @@ namespace MacWin.Dock
             var d = new APPBARDATA { cbSize = Marshal.SizeOf(typeof(APPBARDATA)), hWnd = hwnd };
             Native.SHAppBarMessage(Native.ABM_REMOVE, ref d);
             appBar = false;
+            if (!stripForced) return;
+            // set by hand: give it back by hand too
+            stripForced = false;
+            var r = new RECT();
+            if (!WorkArea(SPI_GETWORKAREA, 0, ref r, 0) || r.Bottom != reservedTop) return;
+            r.Bottom = Native.PrimaryMonitor().rcMonitor.Bottom;
+            WorkArea(SPI_SETWORKAREA, 0, ref r, SPIF_SENDCHANGE);
         }
 
         static readonly uint TaskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
@@ -787,71 +860,103 @@ namespace MacWin.Dock
             return IntPtr.Zero;
         }
 
+        int slideRun;
+
         void SetShown(bool show)
         {
             if (shown == show) return;
             shown = show;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            double ms = !settings.Animations ? 0 : show ? 220 : 280;
-            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(show ? 0 : PlateH + Bottom + 8, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
-            if (!show) { HideTip(); Unmagnify(); panel.ClosePanel(); }
+            if (!show) { HideTip(); Unmagnify(); if (panel.Busy) panel.ClosePanel(); }
+            double hiddenY = PlateH + Bottom + 8, to = show ? 0 : hiddenY;
+            int run = ++slideRun;
+            if (!settings.Slide)
+            {
+                area.CacheMode = null;
+                slide.BeginAnimation(TranslateTransform.YProperty, null);
+                slide.Y = to;
+                return;
+            }
+            // turning back halfway starts from where it is, and takes less for a shorter way
+            double part = Math.Min(1, Math.Abs(slide.Y - to) / hiddenY);
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds((show ? 300 : 260) * Math.Max(0.4, part)))
+            {
+                EasingFunction = show ? (IEasingFunction)new QuarticEase { EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseInOut }
+            };
+            // while it moves it is one picture: the icons' shadows aren't drawn again in every frame
+            area.CacheMode = new BitmapCache(dpi) { EnableClearType = true, SnapsToDevicePixels = true };
+            a.Completed += (s, e) => { if (run == slideRun) area.CacheMode = null; };
+            slide.BeginAnimation(TranslateTransform.YProperty, a);
         }
 
-        double dwell, away;
+        readonly HideLogic hiding = new HideLogic();
+        readonly System.Diagnostics.Stopwatch trackClock = System.Diagnostics.Stopwatch.StartNew();
+        bool covering;
+        double coverAge = 1000;
 
-        /// <summary>Auto-hide: comes up when the mouse touches the bottom edge, goes when it leaves.</summary>
+        /// <summary>Hides the Dock and brings it back: <see cref="HideLogic"/> decides, this tells it what is going on.</summary>
         void Track()
         {
             if (frozen) return;
-            bool full = FullScreen.Active;
-            if (full) { if (shown) SetShown(false); return; }
-            bool hide = settingsWin == null && !panel.Busy && (settings.AutoHide || (settings.SmartHide && Covered()));
-            if (!hide) { if (!shown) SetShown(true); dwell = away = 0; return; }
+            double ms = Math.Min(200, trackClock.Elapsed.TotalMilliseconds);
+            trackClock.Restart();
+            if (FullScreen.Active)
+            {
+                if (shown) { SetShown(false); panel.ClosePanel(); }
+                hiding.Reset();
+                return;
+            }
+            bool canHide = settings.AutoHide || settings.SmartHide;
+            if (!canHide || settingsWin != null || panel.Busy) { SetShown(true); hiding.Reset(); return; }
             if (!Native.GetCursorPos(out var pt)) return;
-            double x = pt.X / dpi, y = pt.Y / dpi, h = SystemParameters.PrimaryScreenHeight;
-            bool onPrimary = x >= 0 && x <= SystemParameters.PrimaryScreenWidth;
-            if (!shown)
+            // looking at the windows costs more than looking at the mouse: less often
+            if (!settings.AutoHide && (coverAge += ms) >= 100) { coverAge = 0; covering = Covered(); }
+            double x = pt.X / dpi, fromBottom = SystemParameters.PrimaryScreenHeight - pt.Y / dpi;
+            SetShown(hiding.Step(shown, ms, new HideLogic.Input
             {
-                bool edge = onPrimary && y >= h - 2 && y <= h + 1;
-                dwell = edge ? dwell + 50 : 0;
-                if (dwell >= 100) { SetShown(true); dwell = 0; away = 0; }
-            }
-            else
-            {
-                double half = area.ActualWidth / 2 + 20;
-                bool near = onPrimary && y >= h - (PlateH + Bottom + 40) && Math.Abs(x - ActualWidth / 2) < half;
-                away = near || menuOpen || drag != null || preview.IsVisible || panel.Busy ? 0 : away + 50;
-                if (away >= 500) { SetShown(false); away = 0; }
-            }
+                Always = settings.AutoHide,
+                Covering = covering,
+                Hold = menuOpen || drag != null || press != null || preview.IsVisible,
+                Pressed = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0,
+                OnScreen = x >= 0 && x <= SystemParameters.PrimaryScreenWidth && fromBottom >= -1 && fromBottom <= SystemParameters.PrimaryScreenHeight,
+                FromBottom = fromBottom,
+                FromCentre = Math.Abs(x - ActualWidth / 2),
+                HalfWidth = area.ActualWidth / 2,
+                Height = PlateH + Bottom,
+            }));
         }
 
-        static readonly uint myPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
-
         /// <summary>
-        /// Is the active window in the Dock's way? Yes if it is maximized or touches the Dock's area.
-        /// The desktop, minimized windows and our own don't count.
+        /// Is any window in the Dock's way? Not only the active one: with a small window in front of a
+        /// maximized one, the Dock would still be over the big one.
         /// </summary>
         bool Covered()
         {
-            var fg = Native.GetForegroundWindow();
-            if (fg == IntPtr.Zero || fg == hwnd || Native.IsIconic(fg)) return false;
+            var found = Native.GetForegroundWindow();
+            if (!Covers(found))
+            {
+                found = IntPtr.Zero;
+                Native.EnumWindows((h, l) => { if (!Covers(h)) return true; found = h; return false; }, IntPtr.Zero);
+            }
+            LogCovered(found, found != IntPtr.Zero);
+            return found != IntPtr.Zero;
+        }
+
+        /// <summary>Is this window maximized or over the Dock's place? The desktop, minimized windows and our own don't count.</summary>
+        bool Covers(IntPtr h)
+        {
+            if (h == IntPtr.Zero || h == hwnd || Native.IsIconic(h)) return false;
             // only real app windows (the ones the Dock shows with a dot): not the desktop, overlays,
             // invisible helper windows, menus or windows without a title
-            if (!DockApps.IsAppWindow(fg, out _)) { LogCovered(fg, false); return false; }
-            var r = Native.VisibleBounds(fg);
+            if (!DockApps.IsAppWindow(h, out _) || (Native.ExStyle(h) & Native.WS_EX_TRANSPARENT) != 0) return false;
+            var r = Native.VisibleBounds(h);
             // a window on another monitor doesn't cover the Dock
             var mon = Native.PrimaryMonitor().rcMonitor;
-            if (r.Right <= mon.Left || r.Left >= mon.Right || r.Bottom <= mon.Top || r.Top >= mon.Bottom) { LogCovered(fg, false); return false; }
-            bool covered = Native.IsZoomed(fg);
-            if (!covered)
-            {
-                // the Dock's rectangle at rest, in screen pixels
-                double w = area.ActualWidth, sw = SystemParameters.PrimaryScreenWidth, sh = SystemParameters.PrimaryScreenHeight;
-                double left = (sw - w) / 2 * dpi, right = (sw + w) / 2 * dpi, top = (sh - Bottom - PlateH) * dpi, bottom = sh * dpi;
-                covered = r.Left < right && r.Right > left && r.Top < bottom && r.Bottom > top;
-            }
-            LogCovered(fg, covered);
-            return covered;
+            if (r.Right <= mon.Left || r.Left >= mon.Right || r.Bottom <= mon.Top || r.Top >= mon.Bottom) return false;
+            if (Native.IsZoomed(h)) return true;
+            // the Dock's rectangle at rest, in screen pixels
+            double w = area.ActualWidth, sw = SystemParameters.PrimaryScreenWidth, sh = SystemParameters.PrimaryScreenHeight;
+            double left = (sw - w) / 2 * dpi, right = (sw + w) / 2 * dpi, top = (sh - Bottom - PlateH) * dpi, bottom = sh * dpi;
+            return r.Left < right && r.Right > left && r.Top < bottom && r.Bottom > top;
         }
 
         IntPtr lastLogged;
@@ -862,14 +967,18 @@ namespace MacWin.Dock
             if (!covered) { lastLogged = IntPtr.Zero; return; }
             if (fg == lastLogged) return;
             lastLogged = fg;
+            var r = Native.VisibleBounds(fg);
+            Log(Native.ClassName(fg) + "  \"" + Native.WindowText(fg) + "\"  " +
+                System.IO.Path.GetFileName(Native.WindowProcessPath(fg) ?? "?") + "  " + r + (Native.IsZoomed(fg) ? "  maximizada" : ""));
+        }
+
+        static void Log(string text)
+        {
             try
             {
-                var r = Native.VisibleBounds(fg);
-                string line = DateTime.Now.ToString("HH:mm:ss") + "  " + Native.ClassName(fg) + "  \"" + Native.WindowText(fg) + "\"  " +
-                              System.IO.Path.GetFileName(Native.WindowProcessPath(fg) ?? "?") + "  " + r + (Native.IsZoomed(fg) ? "  maximizada" : "");
                 string file = System.IO.Path.Combine(DockSettings.Dir, "ocultar.log");
                 var lines = File.Exists(file) ? File.ReadAllLines(file).ToList() : new List<string>();
-                lines.Add(line);
+                lines.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + text);
                 File.WriteAllLines(file, lines.Skip(Math.Max(0, lines.Count - 40)));
             }
             catch { }

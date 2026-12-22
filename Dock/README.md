@@ -67,7 +67,7 @@ Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra 
 | Arrastrar un icono | Lo cambia de sitio; arrastrado hacia arriba y fuera del Dock, lo quita |
 | Soltar programas, accesos directos o carpetas en el Dock | Los añade |
 | Arrastrar la línea separadora arriba o abajo, o Ctrl + rueda | Cambia el tamaño del Dock |
-| Clic derecho en el Dock | Menú rápido (cuándo ocultarse, ampliación, animaciones, translúcido, flotante) y **Ajustes del Dock…** |
+| Clic derecho en el Dock | Menú rápido (fijo o cuándo ocultarse, todo el ancho, ampliación, saltos, translúcido, flotante) y **Ajustes del Dock…** |
 
 **Ajustes del Dock** (una ventana como el panel Dock de macOS; los cambios se ven al momento y se guardan en `%APPDATA%\Dock`):
 
@@ -79,17 +79,20 @@ Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra 
 - **Ajuste al cuadrado**: cuánto llenan su cuadrado los iconos que no son cuadrados (Chrome, Spotify, carpetas…), de *con margen* (50 %) a *hasta el borde* (100 %, recortados a la forma de macOS). Por defecto, 86 %.
 - **Fondo**: *Translúcido* (se ve el escritorio a través, como en macOS) u *Opaco* (placa oscura sólida).
 - **Posición**: *Flotante* (separado del borde de abajo y con todas las esquinas redondeadas) o *Pegado al borde* (apoyado en el borde de la pantalla, como el Dock clásico de macOS).
-- Cuándo ocultarse, animaciones, ocultar la barra de tareas de Windows, iniciar con Windows, *Restablecer* y *Salir del Dock*.
+- **Ancho**: *Compacto* (lo que ocupan sus iconos) o *Todo el ancho* (de lado a lado de la pantalla, con las apps en el centro y la zona del sistema a la derecha, como la barra de Windows 11).
+- Cuándo ocultarse, deslizamiento, saltos al abrir una app, ocultar la barra de tareas de Windows, iniciar con Windows, *Restablecer* y *Salir del Dock*.
 
 Cuándo ocultarse:
 
-- **Mostrar siempre**: el Dock se reserva su franja de pantalla y las ventanas maximizadas se quedan encima de él.
-- **Ocultar si una ventana lo tapa**: se esconde cuando la ventana activa está maximizada o llega a la zona del Dock, y vuelve en cuanto deja de taparlo (o al minimizarla o ir al escritorio).
+- **Fijo (las ventanas se ajustan)**: el Dock se reserva su franja de pantalla y las ventanas maximizadas se quedan encima de él. Si Windows pierde ese hueco (a veces lo acepta y no lo aplica), el Dock lo recupera solo.
+- **Ocultar si una ventana lo tapa**: se esconde cuando alguna ventana está maximizada o llega a la zona del Dock, aunque no sea la activa, y vuelve en cuanto ninguna lo tapa (o al minimizarlas o ir al escritorio). Cambiar de una ventana a otra no lo hace parpadear.
 - **Ocultar siempre**: está escondido.
 
-En los dos últimos, las ventanas usan toda la pantalla y el Dock sale al tocar el borde de abajo.
+En los dos últimos, las ventanas usan toda la pantalla y el Dock sale al tocar el borde de abajo: enseguida justo debajo del Dock, y con algo más de espera en el resto del borde o con el botón pulsado, para que no salga sin querer. Al apartar el ratón se va antes cuanto más lejos esté. Los avisos (canción nueva, batería…) salen solos, sin levantar el Dock.
 
-**Animaciones**: el salto del icono al abrir una app y el deslizamiento al ocultarse. Desactivadas, el Dock aparece y desaparece al instante. La ampliación tiene su propio interruptor.
+**Fijo** y a **todo el ancho** a la vez, equivale a una barra de tareas clásica.
+
+**Animaciones**: el *salto* del icono al abrir una app y el *deslizamiento* al ocultarse se activan por separado. Sin deslizamiento, el Dock aparece y desaparece al instante. La ampliación tiene su propio interruptor.
 - No sale sobre juegos o vídeos a pantalla completa.
 
 ## La barra de tareas de Windows
@@ -104,6 +107,7 @@ Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), l
 
 - `src\DockApp.cs`: arranque, una sola instancia y devolver la barra de tareas al salir.
 - `src\DockWindow.cs`: el Dock, la ampliación, los clics, arrastrar y soltar, los menús, ocultarse y la franja reservada.
+- `src\HideLogic.cs`: cuándo se esconde y cuándo vuelve.
 - `src\DockIcons.cs`: los iconos en formato macOS (forma, placa y color).
 - `src\DockSettingsWindow.cs`: la ventana de ajustes.
 - `src\SystemPanel.cs`: la zona del sistema, sus ventanas y los avisos.
@@ -113,7 +117,7 @@ Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), l
 - `Shared\WinTaskbar.cs`: esconder y devolver la barra de tareas de Windows (lo usa también el desinstalador).
 - `setup\DockSetup.cs`: el instalador.
 
-Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana. Con `--tile claro|oscuro|color` se prueba una apariencia sin guardarla.
+Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana. Con `--tile claro|oscuro|color`, `--opaque`, `--edge` o `--expanded` se prueba un aspecto sin guardarlo.
 
 ## Compilar
 

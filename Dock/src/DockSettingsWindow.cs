@@ -98,14 +98,19 @@ namespace MacWin.Dock
             Line(look);
             AddChoice(look, "Posición", new[] { ("Flotante", "float"), ("Pegado al borde", "edge") },
                 () => s.Floating ? "float" : "edge", v => { s.Floating = v == "float"; dock.Relayout(); });
+            Line(look);
+            AddChoice(look, "Ancho", new[] { ("Compacto", "fit"), ("Todo el ancho", "full") },
+                () => s.Expanded ? "full" : "fit", v => { s.Expanded = v == "full"; dock.ApplyWidth(); });
 
             // ---- behaviour
             var beh = Group(colR, "Comportamiento");
-            AddChoice(beh, "Ocultar", new[] { ("Nunca", "never"), ("Si se tapa", "smart"), ("Siempre", "always") },
+            AddChoice(beh, "Ocultar", new[] { ("Nunca (fijo)", "never"), ("Si se tapa", "smart"), ("Siempre", "always") },
                 () => s.AutoHide ? "always" : s.SmartHide ? "smart" : "never",
                 v => { s.AutoHide = v == "always"; s.SmartHide = v == "smart"; dock.ApplyBehaviour(); });
             Line(beh);
-            AddToggle(beh, "Animaciones", "Saltos al abrir una app y deslizamiento al ocultarse", () => s.Animations, v => { s.Animations = v; dock.ApplyBehaviour(); });
+            AddToggle(beh, "Deslizarse al ocultarse", null, () => s.Slide, v => s.Slide = v);
+            Line(beh);
+            AddToggle(beh, "Saltos al abrir una app", null, () => s.Animations, v => s.Animations = v);
             Line(beh);
             AddToggle(beh, "Ocultar la barra de tareas de Windows", null, () => s.HideTaskbar, v => { s.HideTaskbar = v; dock.ApplyBehaviour(); });
             Line(beh);
@@ -148,11 +153,10 @@ namespace MacWin.Dock
         {
             var d = new DockSettings();
             s.Magnify = d.Magnify; s.MagnifyScale = d.MagnifyScale; s.IconScale = d.IconScale;
-            s.IconShape = d.IconShape; s.IconTile = d.IconTile; s.IconFill = d.IconFill; s.Animations = d.Animations;
-            s.Translucent = d.Translucent; s.Floating = d.Floating;
+            s.IconShape = d.IconShape; s.IconTile = d.IconTile; s.IconFill = d.IconFill; s.Animations = d.Animations; s.Slide = d.Slide;
+            s.Translucent = d.Translucent; s.Floating = d.Floating; s.Expanded = d.Expanded;
             dock.SetDockSize(d.IconSize);
-            dock.Relayout();
-            dock.Redraw();
+            dock.ApplyWidth();
             dock.ApplyBehaviour();
             foreach (var r in refreshers) r();
         }

@@ -33,10 +33,14 @@ namespace MacWin.Dock
     {
         public List<DockPin> Pins { get; set; } = new List<DockPin>();
         public bool AutoHide { get; set; }
-        /// <summary>Hide only when the active window is maximized or reaches the Dock.</summary>
+        /// <summary>Hide only when a window is maximized or reaches the Dock.</summary>
         public bool SmartHide { get; set; }
-        /// <summary>Icons jump when an app opens; the Dock slides when it hides.</summary>
+        /// <summary>Icons jump when an app opens.</summary>
         public bool Animations { get; set; } = true;
+        /// <summary>The Dock slides when it hides and comes back (false: at once).</summary>
+        public bool Slide { get; set; } = true;
+        /// <summary>From side to side of the screen, with the system area at the right end.</summary>
+        public bool Expanded { get; set; }
         /// <summary>Icon size at rest, 32 to 96 (the Dock and the magnification follow it).</summary>
         public double IconSize { get; set; } = 48;
         public bool Magnify { get; set; } = true;

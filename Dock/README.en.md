@@ -15,7 +15,8 @@
   timer, **Claude usage** (5-hour and weekly limits), tray icons, a file shelf, network / volume /
   battery and the clock. Each one opens its own panel.
 - **Settings window** like the macOS Dock pane: size, magnification, icon shape, light / dark /
-  colored tiles, translucent or opaque, floating or docked, auto-hide modes.
+  colored tiles, translucent or opaque, floating or docked, compact or full width,
+  always visible or auto-hide (smart or always).
 - Pins the Dock's apps to the Windows taskbar too, in the same order, as you add, remove or move them
   (Dock to taskbar only; folders and programs missing from the Start menu stay in the Dock). Can be turned off.
 - Hides the Windows taskbar while it runs and gives it back exactly as it was on exit or uninstall.

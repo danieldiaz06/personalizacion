@@ -82,7 +82,8 @@ namespace MacWin.Dock
         /// <summary>Screen y (in DIPs) of the top of the Dock at rest: the panel stands a little above it.</summary>
         public Func<double> DockTop = () => SystemParameters.PrimaryScreenHeight - 60;
         /// <summary>The panel is open, or a menu or dialog of it: the Dock must stay up.</summary>
-        public bool Busy => open || modal || mode == Mode.Notice;
+        /// <summary>In use: the Dock must stay. A notice doesn't count: it shows on its own, without bringing the Dock up.</summary>
+        public bool Busy => open || modal;
 
         public SystemPanel(bool shot)
         {
