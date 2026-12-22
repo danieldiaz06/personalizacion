@@ -96,6 +96,8 @@ En los dos últimos, las ventanas usan toda la pantalla y el Dock sale al tocar 
 
 Por defecto el Dock la esconde (y activa su opción de ocultarse sola para que no ocupe sitio). El reloj, la bandeja del sistema, la configuración rápida y el calendario están en la zona del sistema del propio Dock. Al salir del Dock o desinstalarlo, la barra vuelve tal como estaba.
 
+**Mismas apps en los dos sitios**: las apps del Dock se anclan también a la barra de tareas, en el mismo orden, y lo que añades, quitas o mueves en el Dock cambia al momento en la barra. Va del Dock a la barra, no al revés: lo que ancles solo en Windows se queda en la barra, sin tocarlo. Las carpetas y los programas que no están en el menú Inicio solo salen en el Dock. Se desactiva en *Ajustes del Dock > Anclar las apps del Dock a la barra de tareas*. Windows no ofrece una forma pública de hacerlo, así que una actualización suya podría romperlo.
+
 Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), la barra se queda oculta: vuelve al abrir el Dock y salir desde su menú, o al desinstalarlo.
 
 ## Código
@@ -107,6 +109,7 @@ Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), l
 - `src\SystemPanel.cs`: la zona del sistema, sus ventanas y los avisos.
 - `src\Media.cs`, `src\QuickSettings.cs`, `src\TrayIcons.cs`, `src\ClaudeUsage.cs`, `src\SystemServices.cs`: lo que suena, la configuración rápida, los iconos de la bandeja, el uso de Claude, la batería y los ajustes de la zona.
 - `src\DockModel.cs`: ajustes, apps del Dock y ventanas abiertas agrupadas por app.
+- `src\TaskbarPins.cs`: anclar las apps del Dock a la barra de tareas de Windows.
 - `Shared\WinTaskbar.cs`: esconder y devolver la barra de tareas de Windows (lo usa también el desinstalador).
 - `setup\DockSetup.cs`: el instalador.
 

@@ -55,6 +55,10 @@ namespace MacWin.Dock
         /// <summary>A gap under the Dock with every corner round (false: it sits on the bottom edge).</summary>
         public bool Floating { get; set; } = true;
         public bool HideTaskbar { get; set; } = true;
+        /// <summary>The Dock's apps are pinned to the Windows taskbar too, in the same order.</summary>
+        public bool SyncTaskbar { get; set; } = true;
+        /// <summary>What the Dock copied to the taskbar (see <see cref="TaskbarPins"/>): only that is taken out of it.</summary>
+        public List<string> TaskbarCopied { get; set; } = new List<string>();
         public bool Initialized { get; set; }
 
         public static readonly string Dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dock");

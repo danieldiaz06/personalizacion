@@ -16,6 +16,8 @@
   battery and the clock. Each one opens its own panel.
 - **Settings window** like the macOS Dock pane: size, magnification, icon shape, light / dark /
   colored tiles, translucent or opaque, floating or docked, auto-hide modes.
+- Pins the Dock's apps to the Windows taskbar too, in the same order, as you add, remove or move them
+  (Dock to taskbar only; folders and programs missing from the Start menu stay in the Dock). Can be turned off.
 - Hides the Windows taskbar while it runs and gives it back exactly as it was on exit or uninstall.
 
 ## Install

@@ -109,6 +109,8 @@ namespace MacWin.Dock
             Line(beh);
             AddToggle(beh, "Ocultar la barra de tareas de Windows", null, () => s.HideTaskbar, v => { s.HideTaskbar = v; dock.ApplyBehaviour(); });
             Line(beh);
+            AddToggle(beh, "Anclar las apps del Dock a la barra de tareas", null, () => s.SyncTaskbar, v => { s.SyncTaskbar = v; dock.SyncTaskbar(); });
+            Line(beh);
             AddToggle(beh, "Iniciar con Windows", null, () => DockSettings.StartsWithWindows, v => DockSettings.StartsWithWindows = v);
 
             // ---- buttons

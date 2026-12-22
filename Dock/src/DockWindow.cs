@@ -165,6 +165,15 @@ namespace MacWin.Dock
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (s, e) => PreviewTick(), Dispatcher);
             preview.Done += ClosePreview;
             Closed += (s, e) => { preview.Close(); panel.Close(); };
+            SyncTaskbar();
+        }
+
+        /// <summary>Pins the Dock's apps to the Windows taskbar too (in the background).</summary>
+        public void SyncTaskbar()
+        {
+            if (DockApp.ShotMode || !settings.SyncTaskbar) return;
+            TaskbarPins.SyncLater(settings.Pins, () => Dispatcher.Invoke(() => settings.TaskbarCopied.ToList()),
+                ids => Dispatcher.Invoke(() => { settings.TaskbarCopied = ids; settings.Save(); }));
         }
 
         // =================================================================== the list of icons
@@ -527,6 +536,7 @@ namespace MacWin.Dock
                 settings.Pins.Insert(Math.Min(index, settings.Pins.Count), pin);
             }
             settings.Save();
+            SyncTaskbar();
             shape = "";
             Refresh();
         }
@@ -556,6 +566,7 @@ namespace MacWin.Dock
                 settings.Pins.Insert(Math.Min(index++, settings.Pins.Count), pin);
             }
             settings.Save();
+            SyncTaskbar();
             shape = "";
             Refresh();
             e.Handled = true;
@@ -582,6 +593,7 @@ namespace MacWin.Dock
                 if (it.Pin != null) settings.Pins.Remove(it.Pin);
                 else settings.Pins.Add(DockApps.PinFor(it));
                 settings.Save();
+                SyncTaskbar();
                 shape = "";
                 Refresh();
             });
