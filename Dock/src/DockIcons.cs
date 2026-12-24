@@ -39,9 +39,13 @@ namespace MacWin.Dock
         static readonly Dictionary<string, ImageSource> cache = new Dictionary<string, ImageSource>();
         static readonly Dictionary<ImageSource, string> ids = new Dictionary<ImageSource, string>();
 
+        /// <summary>Icons that come with their own dark drawing ("x-claro.ico" next to "x-oscuro.ico"): light one -> dark one.</summary>
+        internal static readonly Dictionary<ImageSource, ImageSource> DarkVersion = new Dictionary<ImageSource, ImageSource>();
+
         /// <summary>The icon as the Dock shows it. shape: "squircle" or "original"; tile: "claro", "oscuro" or "color".</summary>
         public static ImageSource Make(ImageSource src, string name, string shape, string tile, int px, double fill = 0.86)
         {
+            if (src != null && tile == "oscuro" && shape != "original" && DarkVersion.TryGetValue(src, out var dark)) src = dark;
             fill = Math.Round(Math.Max(0.5, Math.Min(1, fill)), 2);
             string id = "letter:" + name;
             if (src != null && !ids.TryGetValue(src, out id)) ids[src] = id = ids.Count.ToString();
@@ -147,6 +151,7 @@ namespace MacWin.Dock
                     if (max > 215 && max - min < 30) light++;
                 }
                 if (opaque == 0 || light < opaque * 0.4) return b;
+                Color top = Theme.Col(DarkTop), bottom = Theme.Col(DarkBottom);
                 for (int i = 0; i < px.Length; i += 4)
                 {
                     int a = px[i + 3];
@@ -155,10 +160,9 @@ namespace MacWin.Dock
                     double bl = px[i], gr = px[i + 1], rd = px[i + 2];
                     double max = Math.Max(bl, Math.Max(gr, rd)), min = Math.Min(bl, Math.Min(gr, rd));
                     if (max <= 0 || (max - min) / max > 0.22) continue;      // a real colour: keep it
-                    double v = max / 255.0, nv = 0.17 + (1 - v) * 0.78;     // white -> #2B2B2B, black -> #F2F2F2
-                    double k = nv / Math.Max(v, 0.01);
-                    px[i] = (byte)Math.Min(255, bl * k); px[i + 1] = (byte)Math.Min(255, gr * k); px[i + 2] = (byte)Math.Min(255, rd * k);
-                    if (max < 1) px[i] = px[i + 1] = px[i + 2] = (byte)(nv * 255);
+                    // white -> the grey of the dark tile at that height, black -> #F2F2F2
+                    var to = Mix(Mix(top, bottom, (double)(i / stride) / h), Color.FromRgb(0xF2, 0xF2, 0xF2), 1 - max / 255.0);
+                    px[i] = to.B; px[i + 1] = to.G; px[i + 2] = to.R;
                 }
                 var o = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, stride);
                 o.Freeze();
@@ -218,10 +222,13 @@ namespace MacWin.Dock
             catch { return null; }
         }
 
+        /// <summary>The grey of every dark tile, from top to bottom.</summary>
+        const string DarkTop = "#525258", DarkBottom = "#2A2A2E";
+
         static Brush TileBrush(string tile, Color main)
         {
             Brush b;
-            if (tile == "oscuro") b = new LinearGradientBrush(Theme.Col("#525258"), Theme.Col("#2A2A2E"), 90);
+            if (tile == "oscuro") b = new LinearGradientBrush(Theme.Col(DarkTop), Theme.Col(DarkBottom), 90);
             else if (tile == "color") b = new LinearGradientBrush(Mix(main, Colors.White, 0.82), Mix(main, Colors.White, 0.62), 90);
             else b = new LinearGradientBrush(Theme.Col("#FFFFFF"), Theme.Col("#E2E2E8"), 90);
             b.Freeze();
@@ -291,15 +298,17 @@ namespace MacWin.Dock
             return img;
         }
 
-        /// <summary>The "Apps" icon: a dark squircle with a grid of rounded squares.</summary>
-        public static ImageSource Launcher()
+        /// <summary>The "Apps" icon: a squircle with a grid of rounded squares, light with the light tiles and dark otherwise.</summary>
+        public static ImageSource Launcher(string tile)
         {
+            bool light = tile == "claro";
             var g = new DrawingGroup();
-            var bg = new LinearGradientBrush(Theme.Col("#4A4A50"), Theme.Col("#222226"), 90);
-            g.Children.Add(new GeometryDrawing(bg, new Pen(Theme.Br("#33FFFFFF"), 1), Squircle));
+            var bg = TileBrush(light ? "claro" : "oscuro", Colors.White);
+            g.Children.Add(new GeometryDrawing(bg, new Pen(TileEdge(light ? "claro" : "oscuro"), 1), Squircle));
+            string dot = light ? "#6E6E73" : "#D8D8DC", middle = light ? "#3A3A3C" : "#FFFFFF";
             for (int y = 0; y < 3; y++)
                 for (int x = 0; x < 3; x++)
-                    g.Children.Add(new GeometryDrawing(Theme.Br(x == 1 && y == 1 ? "#FFFFFF" : "#D8D8DC"), null, new RectangleGeometry(new Rect(26 + x * 17, 26 + y * 17, 12, 12), 3.5, 3.5)));
+                    g.Children.Add(new GeometryDrawing(Theme.Br(x == 1 && y == 1 ? middle : dot), null, new RectangleGeometry(new Rect(26 + x * 17, 26 + y * 17, 12, 12), 3.5, 3.5)));
             var img = new DrawingImage(g);
             img.Freeze();
             return img;

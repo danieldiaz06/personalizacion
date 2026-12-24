@@ -224,7 +224,7 @@ namespace MacWin.Dock
             row.Children.Clear();
             tail.Children.Clear();
             cells.Clear();
-            Add(MakeCell("launcher", DockIcons.Launcher(), "Apps", null));
+            Add(MakeCell("launcher", DockIcons.Launcher(settings.IconTile), "Apps", null));
             foreach (var i in items.Where(i => i.Pin != null)) Add(MakeCell("app", i.Icon, i.Name, i));
             var open = items.Where(i => i.Pin == null).ToList();
             if (open.Count > 0) { Add(Separator()); foreach (var i in open) Add(MakeCell("app", i.Icon, i.Name, i)); }

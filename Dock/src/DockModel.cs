@@ -306,16 +306,28 @@ namespace MacWin.Dock
         internal static ImageSource Picture(string path)
         {
             if (icons.TryGetValue("file:" + path, out var img)) return img;
+            img = Load(path);
+            // "x-claro.ico" with "x-oscuro.ico" beside it: the dark tiles use the second one
+            if (img != null && System.IO.Path.GetFileNameWithoutExtension(path).EndsWith("-claro", StringComparison.OrdinalIgnoreCase))
+            {
+                string name = System.IO.Path.GetFileNameWithoutExtension(path);
+                var dark = Load(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path), name.Substring(0, name.Length - 6) + "-oscuro" + System.IO.Path.GetExtension(path)));
+                if (dark != null) DockIcons.DarkVersion[img] = dark;
+            }
+            return icons["file:" + path] = img;
+        }
+
+        static ImageSource Load(string path)
+        {
             if (!File.Exists(path)) return null;
             try
             {
                 var dec = System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri(path), System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
                 var frame = dec.Frames.OrderByDescending(f => f.PixelWidth).First();
                 frame.Freeze();
-                img = frame;
+                return frame;
             }
-            catch { img = null; }
-            return icons["file:" + path] = img;
+            catch { return null; }
         }
 
         static string NameFor(DockItem i)
