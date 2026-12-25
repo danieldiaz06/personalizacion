@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -97,14 +98,40 @@ namespace MacWin
         [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize, dwTime; }
         [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO p);
         [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out RECT r);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr w, int index);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr w, StringBuilder s, int max);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr w, uint flags);
+        [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO info);
 
         /// <summary>Five minutes without keyboard or mouse, and no game, film or presentation on the whole screen.</summary>
         static bool Idle()
         {
             var i = new LASTINPUTINFO { cbSize = 8 };
             if (!GetLastInputInfo(ref i) || unchecked((uint)Environment.TickCount - i.dwTime) < 5 * 60 * 1000) return false;
-            const int AcceptsNotifications = 5, NotPresent = 1;
-            return SHQueryUserNotificationState(out int s) == 0 && (s == AcceptsNotifications || s == NotPresent);
+            // Windows also answers undocumented values (0 on some PCs), so only the "screen busy" ones count.
+            const int Busy = 2, Direct3DFullScreen = 3, Presentation = 4;
+            if (SHQueryUserNotificationState(out int s) == 0 && (s == Busy || s == Direct3DFullScreen || s == Presentation)) return false;
+            return !FullScreen();
+        }
+
+        /// <summary>The window in front has no title bar and covers its monitor. A controller does not count as input, so games need this.</summary>
+        static bool FullScreen()
+        {
+            IntPtr w = GetForegroundWindow();
+            if (w == IntPtr.Zero || w == GetShellWindow() || !GetWindowRect(w, out RECT r)) return false;
+            var type = new StringBuilder(64);
+            GetClassName(w, type, type.Capacity);
+            if (type.ToString() == "WorkerW" || type.ToString() == "Progman") return false;
+            const int GWL_STYLE = -16, WS_CAPTION = 0xC00000, Nearest = 2;
+            if ((GetWindowLong(w, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) return false;
+            var m = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+            return GetMonitorInfo(MonitorFromWindow(w, Nearest), ref m)
+                && r.Left <= m.rcMonitor.Left && r.Top <= m.rcMonitor.Top && r.Right >= m.rcMonitor.Right && r.Bottom >= m.rcMonitor.Bottom;
         }
     }
 }
