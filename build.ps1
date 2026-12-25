@@ -29,6 +29,13 @@ if (-not (Test-Path $csc)) {
 }
 New-Item -ItemType Directory -Force $dist | Out-Null
 
+# Número de compilación (lo pone GitHub Actions): la app lo compara con el publicado para actualizarse sola.
+# En local es 0 y no se actualiza.
+$numero = if ($env:COMPILACION) { [int]$env:COMPILACION } else { 0 }
+$generado = Join-Path $root '.tools\generado'
+New-Item -ItemType Directory -Force $generado | Out-Null
+Set-Content (Join-Path $generado 'Compilacion.cs') "namespace MacWin { static class Compilacion { public const int Numero = $numero; } }" -Encoding utf8
+
 $refs = @(
     "$fw\System.dll", "$fw\System.Core.dll", "$fw\System.Xaml.dll", "$fw\System.Xml.dll",
     "$fw\WPF\PresentationCore.dll", "$fw\WPF\PresentationFramework.dll", "$fw\WPF\WindowsBase.dll",
@@ -60,7 +67,7 @@ function Get-WinRtRefs {
 
 function Build-Exe([string]$name, [string]$icon, [string[]]$folders, [string]$outFile, [string[]]$extra = @()) {
     Write-Host "Compilando $name..."
-    $files = @($folders | ForEach-Object { Get-ChildItem "$_\*.cs" } | ForEach-Object { $_.FullName })
+    $files = @(@($folders) + $generado | ForEach-Object { Get-ChildItem "$_\*.cs" } | ForEach-Object { $_.FullName })
     $cscArgs = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/langversion:latest', '/nullable:disable',
               '/nowarn:1701,1702,8073', "/win32manifest:$shared\app.manifest", "/win32icon:$icon", "/out:$outFile") + $refs + $extra + $files
     & $csc @cscArgs

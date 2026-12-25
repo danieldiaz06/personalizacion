@@ -69,6 +69,7 @@ namespace MacWin.Dock
                 if (ShotMode) app.Shutdown(1);   // a picture run must never stay open
             };
             AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { if (!ShotMode) WinTaskbar.Show(); } catch { } };
+            if (!ShotMode) Actualizador.Start("danieldiaz06/personalizacion", "Dock", whenIdle: true);
             return app.Run();
         }
     }

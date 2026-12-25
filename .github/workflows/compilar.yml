@@ -2,13 +2,20 @@ name: Compilar
 
 on:
   push:
-    branches: [main]
+    # «multiplataforma» es la rama de pruebas: compila igual, pero no publica.
+    branches: [main, multiplataforma]
+    # Solo documentación: no hace falta una versión nueva.
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
   workflow_dispatch:
 
 concurrency:
   group: compilar-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # Cada compilación tiene su número: las apps lo comparan con el publicado para actualizarse solas.
+  COMPILACION: ${{ github.run_number }}
 
 jobs:
   windows:
@@ -26,30 +33,127 @@ jobs:
         run: ./build.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: instaladores
+          name: descarga-windows
           path: dist/*Setup.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux · ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [Reloj]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}/linux
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update --no-self-update stable && rustup default stable && rustup component add clippy && rustup target add x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ matrix.app }}/linux
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox feh imagemagick xdotool x11-utils x11-apps
+      - run: cargo clippy --locked -- -D warnings
+      - run: cargo test --locked
+      # Con musl no depende de nada del sistema: vale para cualquier distribución.
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl
+        env:
+          RUSTFLAGS: --remap-path-prefix=/home/runner=/
+      - name: Probarla en una pantalla virtual
+        run: |
+          cp target/x86_64-unknown-linux-musl/release/$(echo "${{ matrix.app }}" | tr A-Z a-z) "$GITHUB_WORKSPACE/${{ matrix.app }}-x86_64"
+          bash prueba.sh "$GITHUB_WORKSPACE/${{ matrix.app }}-x86_64" "$GITHUB_WORKSPACE/capturas"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capturas-linux-${{ matrix.app }}
+          path: capturas
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: descarga-linux-${{ matrix.app }}
+          path: ${{ matrix.app }}-x86_64
+          if-no-files-found: error
+
+  android-reloj:
+    name: Android · Reloj
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.5.0'
+      - name: Compilar el APK firmado
+        working-directory: Reloj/android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIRMA_CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FIRMA_ARCHIVO: ${{ runner.temp }}/firma.p12
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "Falta el secret ANDROID_KEYSTORE_BASE64"; exit 1; fi
+          echo "$KEYSTORE" | base64 -d > "$FIRMA_ARCHIVO"
+          trap 'rm -f "$FIRMA_ARCHIVO"' EXIT
+          gradle --no-daemon --console=plain lintVitalRelease assembleRelease
+          cp build/outputs/apk/release/*-release.apk "$GITHUB_WORKSPACE/Reloj.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$GITHUB_WORKSPACE/Reloj.apk" | grep -q "CN=Agenda"
+      - name: Permitir la virtualización
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Abrirla en un emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash Reloj/android/prueba.sh "Reloj.apk"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capturas-android-reloj
+          path: capturas
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: descarga-android-reloj
+          path: Reloj.apk
           if-no-files-found: error
 
   publicar:
     name: Publicar descargas
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [windows]
+    needs: [windows, linux, android-reloj]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: instaladores
           path: descargas
-      - name: Release "ultima"
+          pattern: descarga-*
+          merge-multiple: true
+      - name: Ficha para la actualización automática
+        working-directory: descargas
+        run: |
+          ficha() { printf '{"nombre":"%s","sha256":"%s"}' "$1" "$(sha256sum "$1" | cut -d' ' -f1)"; }
+          for f in RelojSetup.exe Reloj-x86_64 Reloj.apk; do test -s "$f"; done
+          printf '{"compilacion":%s,"archivos":{"reloj-windows":%s,"reloj-linux":%s,"reloj-android":%s}}\n' "$COMPILACION" "$(ficha RelojSetup.exe)" "$(ficha Reloj-x86_64)" "$(ficha Reloj.apk)" > actualizacion.json
+          jq . actualizacion.json
+      - name: Publicar la versión
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          ls -la descargas
-          gh release delete ultima --yes --cleanup-tag || true
-          gh release create ultima descargas/* \
-            --title "Última versión ($(date -u +%Y-%m-%d) · ${GITHUB_SHA::7})" \
-            --notes "Compilado automáticamente desde ${GITHUB_SHA}. Cada \`*Setup.exe\` instala una app solo para tu usuario, sin permisos de administrador: DockSetup.exe (Dock) y RelojSetup.exe (Reloj)." \
+          gh release create "v1.0.$COMPILACION" descargas/* \
+            --target "$GITHUB_SHA" \
+            --title "Personalización 1.0.$COMPILACION" \
+            --notes "Compilada automáticamente desde ${GITHUB_SHA}. De cada app (Dock y Reloj): NombreSetup.exe para Windows, Nombre-x86_64 para Linux y Nombre.apk para Android. Se actualiza sola." \
             --latest

@@ -29,6 +29,7 @@ namespace MacWin.Setup
     ///   XSetup.exe                       -> window: install / update / uninstall
     ///   Uninstall.exe /uninstall [/quiet] -> what Windows Settings runs
     ///   XSetup.exe /quiet                -> install with the default options
+    ///   XSetup.exe /quiet /actualizar    -> automatic update: keeps the options you chose
     /// The app's exe travels inside the installer as the resource "app.exe"; its icon as "app.ico".
     /// </summary>
     public abstract class AppInstaller
@@ -190,7 +191,11 @@ namespace MacWin.Setup
                 try
                 {
                     if (uninstall) installer.Uninstall();
-                    else installer.Install(installer.Options.ToDictionary(o => o.Id, o => o.Default && !Has("/no" + o.Id)));
+                    else
+                    {
+                        bool keep = Has("/actualizar") && installer.IsInstalled;
+                        installer.Install(installer.Options.ToDictionary(o => o.Id, o => keep && o.Current != null ? o.Current() : o.Default && !Has("/no" + o.Id)));
+                    }
                     return 0;
                 }
                 catch { return 1; }

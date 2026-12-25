@@ -48,6 +48,7 @@ namespace MacWin.Reloj
                 e.Handled = true;
                 if (ShotMode) app.Shutdown(1);
             };
+            if (!ShotMode) Actualizador.Start("danieldiaz06/personalizacion", "Reloj", whenIdle: true);
             return app.Run();
         }
     }
