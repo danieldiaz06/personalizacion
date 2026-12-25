@@ -52,7 +52,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ matrix.app }}/linux
-      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox feh imagemagick xdotool x11-utils x11-apps
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox feh imagemagick xdotool x11-utils x11-apps x11-xserver-utils
       - run: cargo clippy --locked -- -D warnings
       - run: cargo test --locked
       # Con musl no depende de nada del sistema: vale para cualquier distribución.

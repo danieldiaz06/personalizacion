@@ -8,6 +8,8 @@ adb logcat -c
 adb shell am start -W -n $P/.MainActivity
 sleep 3
 adb exec-out screencap -p > capturas/dock-aviso.png
+for _ in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/v.xml | grep -q dumped && break; sleep 1; done
+adb shell cat /sdcard/v.xml | grep -q 'Usar Dock como pantalla de inicio'
 adb shell cmd package set-home-activity $P/.MainActivity
 adb shell input keyevent HOME
 sleep 3
