@@ -19,10 +19,29 @@
 - Redraws once a minute and sets the wallpaper for the current session only: your usual wallpaper
   comes back when you quit or restart. 0 % CPU in between.
 
-## Install
+## Install on Windows
 
 Download `RelojSetup.exe` from the [latest release](https://github.com/danieldiaz06/personalizacion/releases/latest) and run it (no admin rights). It installs to `%LOCALAPPDATA%\Programs\Reloj` and can start
 with Windows. Settings live in `%APPDATA%\Reloj`. Uninstall from *Settings → Apps*.
+
+It updates itself: a new version is downloaded and installed while the computer is idle.
+
+## Linux
+
+![Reloj on Linux](docs/screenshots/linux.jpg)
+
+**[Download Reloj-x86_64](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Reloj-x86_64)** and install it with `chmod +x Reloj-x86_64 && ./Reloj-x86_64 instalar`. It is
+controlled from the terminal and changes apply at once: `reloj fondo IMAGE`, `reloj recorte CUTOUT.png`, `reloj posicion centro`…
+(`reloj ayuda` lists them). `reloj salir` restores your wallpaper. Works on GNOME, Cinnamon, MATE, Plasma and XFCE, and with
+`swaybg` or `feh`. Tested with `feh` on a virtual display and a simulated GNOME, not on every desktop.
+
+## Android
+
+![Reloj on Android: settings and the wallpaper](docs/screenshots/android.jpg)
+
+**[Download Reloj.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Reloj.apk)** (Android 8 or later), pick an image and tap *Poner de fondo*. It is a live wallpaper that
+draws once a minute and only while visible. To put something in front of the time, pick the same image as a PNG without its
+background, at the original size.
 
 ## Build
 

@@ -24,14 +24,34 @@
   (Dock to taskbar only; folders and programs missing from the Start menu stay in the Dock). Can be turned off.
 - Hides the Windows taskbar while it runs and gives it back exactly as it was on exit or uninstall.
 
-## Install
+## Install on Windows
 
 Download `DockSetup.exe` from the [latest release](https://github.com/danieldiaz06/personalizacion/releases/latest) and run it (no admin rights). It installs to `%LOCALAPPDATA%\Programs\Dock`, adds a Start
 menu entry and can start with Windows. Uninstall from *Settings → Apps*.
 
+It updates itself: a new version is downloaded and installed while the computer is idle, keeping your settings.
+
+## Linux
+
+![The Dock and its app menu on Linux](docs/screenshots/linux.png)
+
+**[Download Dock-x86_64](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock-x86_64)** and install it with `chmod +x Dock-x86_64 && ./Dock-x86_64 instalar`; it opens
+at login, or right away with `~/.local/bin/dock`. Pinned and open apps with magnification, window menus, drag to reorder, the
+app menu with search (`dock menu` toggles it: bind it to a shortcut), clock, battery and auto-hide. No window previews, media,
+quick settings, tray or Claude usage. It works on X11 desktops; **not on GNOME or Plasma with Wayland**, which don't let an app
+like this place itself or see other windows. Tested with Openbox on a virtual display, not on every desktop.
+
+## Android
+
+![The Dock on Android: home, app menu and search](docs/screenshots/android.jpg)
+
+**[Download Dock.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock.apk)** (Android 8 or later), open it and tap *Usar Dock como pantalla de inicio* to make it your
+home screen. A dock with up to five apps, and the app menu with search (button or swipe up). Long-press an app to pin, move or
+uninstall it. No widgets, folders or notification badges.
+
 ## Privacy
 
-No telemetry, no update checks. The only network request is the Claude usage meter: it reads the
+No telemetry. It connects to GitHub to look for updates, and for the Claude usage meter (Windows only): it reads the
 local Claude Code session and asks `api.anthropic.com` for the percentage every 3 minutes.
 
 ## Build

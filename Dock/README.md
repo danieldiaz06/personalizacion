@@ -2,7 +2,7 @@
 
 <h1 align="center">Dock</h1>
 
-<p align="center">Un Dock al estilo de macOS que sustituye a la barra de tareas de Windows 10/11.</p>
+<p align="center">Un Dock al estilo de macOS que sustituye a la barra de tareas de Windows 10/11. También para Linux y como pantalla de inicio de Android.</p>
 
 <p align="center"><a href="README.en.md">Read in English</a> · <a href="../README.md">Personalización</a></p>
 
@@ -10,9 +10,13 @@
 
 Un Dock minimalista al estilo de macOS abajo en el centro, a juego con el resto de mis apps: placa oscura translúcida, iconos que crecen al pasar el ratón y el nombre de la app en una pastilla negra.
 
-## Instalar
+## Instalar en Windows
 
 Descarga `DockSetup.exe` de la [última versión](https://github.com/danieldiaz06/personalizacion/releases/latest) y ejecútalo (no pide permisos de administrador). Instala el Dock en `%LOCALAPPDATA%\Programs\Dock`, lo arranca, lo añade al menú Inicio y, si dejas marcada la opción, lo inicia con Windows. Se desinstala desde *Configuración > Aplicaciones* o volviendo a abrir el instalador; al desinstalarlo vuelve la barra de tareas de Windows.
+
+Se actualiza solo: cuando sale una versión nueva la descarga y la instala con el equipo sin usar, sin cambiar tus ajustes.
+
+Lo que sigue describe la versión de **Windows**. Las de [Linux](#linux) y [Android](#android) son más sencillas.
 
 ## Qué tiene
 
@@ -119,7 +123,47 @@ Por defecto el Dock la esconde (y activa su opción de ocultarse sola para que n
 
 Si el Dock se cierra de golpe (por ejemplo, desde el Administrador de tareas), la barra se queda oculta: vuelve al abrir el Dock y salir desde su menú, o al desinstalarlo.
 
+## Linux
+
+![El Dock y su menú de apps en Linux](docs/screenshots/linux.png)
+
+**[Descarga Dock-x86_64](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock-x86_64)** e instálalo (se abrirá al iniciar sesión):
+
+```bash
+chmod +x Dock-x86_64 && ./Dock-x86_64 instalar
+~/.local/bin/dock
+```
+
+- Apps fijadas y abiertas, con ampliación, un punto en las abiertas y el nombre al pasar el ratón. La primera vez pone el
+  navegador, los archivos, la terminal y otras que tengas.
+- **Clic** abre, trae al frente, pasa a la siguiente ventana o minimiza; **clic central**, ventana nueva; **clic derecho**, sus
+  ventanas, fijar o quitar y cerrar; **arrastrar** cambia el orden.
+- Menú de apps con el mismo buscador. `dock menu` lo abre y lo cierra: asígnalo a un atajo de tu escritorio.
+- Hora, fecha y batería. Clic derecho en ellas: tamaño, ampliación, ocultarse solo y suspender, reiniciar o apagar.
+- `dock salir` lo cierra y `dock desinstalar` lo quita. Los ajustes están en `~/.config/dock/dock.conf`.
+
+No tiene vistas previas, música, controles rápidos, bandeja del sistema ni uso de Claude. Funciona en escritorios X11 (Cinnamon,
+MATE, XFCE, Plasma con X11, Openbox, i3…). **En GNOME y Plasma con Wayland no sirve**: no dejan que una app así se coloque en el
+borde ni vea las ventanas de las demás. Está probado con Openbox en una pantalla virtual, no en cada escritorio.
+
+## Android
+
+![El Dock en Android: inicio, menú de apps y buscador](docs/screenshots/android.jpg)
+
+**[Descarga Dock.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock.apk)** (Android 8 o posterior), ábrelo y pulsa *Usar Dock como pantalla de inicio*.
+
+- El Dock abajo, con el botón de apps y hasta cinco apps; la primera vez, teléfono, mensajes, navegador y cámara.
+- **Apps** o deslizar hacia arriba abre el menú, con el mismo buscador. Intro abre la primera.
+- **Mantener pulsada** una app: añadirla o quitarla del Dock, moverla, ver su información o desinstalarla. En un hueco del
+  inicio: cambiar el fondo o volver a otra pantalla de inicio.
+
+No tiene widgets, carpetas ni avisos en los iconos. Los atajos de gestos del fabricante pueden ir algo menos fluidos con
+una pantalla de inicio que no es la suya.
+
 ## Código
+
+La versión de Linux está en [`linux/`](linux) y la de Android en [`android/`](android). La de Windows:
+
 
 - `src\DockApp.cs`: arranque, una sola instancia y devolver la barra de tareas al salir.
 - `src\DockWindow.cs`: el Dock, la ampliación, los clics, arrastrar y soltar, los menús, ocultarse y la franja reservada.
