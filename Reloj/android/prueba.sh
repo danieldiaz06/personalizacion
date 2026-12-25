@@ -19,7 +19,8 @@ adb shell am start -W -n $P/.MainActivity
 sleep 3
 adb exec-out screencap -p > capturas/reloj-imagen.png
 tocar() {
-  adb shell uiautomator dump /sdcard/v.xml > /dev/null
+  # Con la pantalla en movimiento, a la primera no siempre sale.
+  for _ in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/v.xml | grep -q dumped && break; sleep 1; done
   local z; z=$(adb shell cat /sdcard/v.xml | tr '>' '\n' | grep -iE "$1" | tail -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
   test -n "$z"
   read -r a b c d <<< "$z"
@@ -33,5 +34,5 @@ tocar 'text="Home screen"' || true
 adb shell input keyevent HOME
 sleep 3
 adb exec-out screencap -p > capturas/reloj-puesto.png
-adb shell dumpsys wallpaper | grep -m1 "$P/.Fondo"
+adb shell dumpsys wallpaper | grep -m1 "$P.Fondo"
 if adb logcat -d -s AndroidRuntime:E | grep "$P"; then exit 1; fi
