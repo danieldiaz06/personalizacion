@@ -143,7 +143,7 @@ chmod +x Dock-x86_64 && ./Dock-x86_64 instalar
   navegador, los archivos, la terminal y otras que tengas.
 - **Clic** abre, trae al frente, pasa a la siguiente ventana o minimiza; **clic central**, ventana nueva; **clic derecho**, sus
   ventanas, fijar o quitar y cerrar; **arrastrar** cambia el orden.
-- Menú de apps con el mismo buscador. `dock menu` lo abre y lo cierra: asígnalo a un atajo de tu escritorio.
+- Menú de apps con el mismo buscador: por lo que hace cada app, sus acciones («ventana privada»), los paneles de ajustes de tu escritorio y los archivos de tu carpeta personal. `dock menu` lo abre y lo cierra: asígnalo a un atajo de tu escritorio.
 - Hora, fecha y batería. Clic derecho en ellas: tamaño, ampliación, ocultarse solo y suspender, reiniciar o apagar.
 - `dock salir` lo cierra y `dock desinstalar` lo quita. Los ajustes están en `~/.config/dock/dock.conf`.
 
@@ -158,7 +158,8 @@ borde ni vea las ventanas de las demás. Está probado con Openbox en una pantal
 **[Descarga Dock.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock.apk)** (Android 8 o posterior), ábrelo y pulsa *Usar Dock como pantalla de inicio*.
 
 - El Dock abajo, con el botón de apps y hasta cinco apps; la primera vez, teléfono, mensajes, navegador y cámara.
-- **Apps** o deslizar hacia arriba abre el menú, con el mismo buscador. Intro abre la primera.
+- **Apps** o deslizar hacia arriba abre el menú, con el mismo buscador: apps, sus accesos directos y pantallas de Ajustes. Intro abre lo primero.
+- **Buscar también en tus archivos** es opcional: pide el permiso de acceso a los archivos, y solo se usa para encontrarlos por su nombre.
 - **Mantener pulsada** una app: añadirla o quitarla del Dock, moverla, ver su información o desinstalarla. En un hueco del
   inicio: cambiar el fondo o volver a otra pantalla de inicio.
 

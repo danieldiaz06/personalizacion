@@ -52,8 +52,9 @@ adb shell input keyevent ENTER; sleep 3
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q com.android.settings
 buscar navegador uso
 sale Chrome
-buscar incog dentro
-adb shell dumpsys shortcut com.android.chrome | grep -iE "shortLabel|title" | head
+buscar battery dentro
+tocar 'text="Battery"'; sleep 3
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q com.android.settings
 adb shell input keyevent HOME
 adb shell appops set --uid $P MANAGE_EXTERNAL_STORAGE allow
 adb push Dock/docs/screenshots/dock.png "/sdcard/Download/Practica de redes.png"

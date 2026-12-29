@@ -37,7 +37,7 @@ It updates itself: a new version is downloaded and installed while the computer 
 
 **[Download Dock-x86_64](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock-x86_64)** and install it with `chmod +x Dock-x86_64 && ./Dock-x86_64 instalar`; it opens
 at login, or right away with `~/.local/bin/dock`. Pinned and open apps with magnification, window menus, drag to reorder, the
-app menu with search (`dock menu` toggles it: bind it to a shortcut), clock, battery and auto-hide. No window previews, media,
+app menu with the same search: apps by what they do, their actions, desktop settings panels and your files (`dock menu` toggles it: bind it to a shortcut), clock, battery and auto-hide. No window previews, media,
 quick settings, tray or Claude usage. It works on X11 desktops; **not on GNOME or Plasma with Wayland**, which don't let an app
 like this place itself or see other windows. Tested with Openbox on a virtual display, not on every desktop.
 
@@ -46,7 +46,7 @@ like this place itself or see other windows. Tested with Openbox on a virtual di
 ![The Dock on Android: home, app menu and search](docs/screenshots/android.jpg)
 
 **[Download Dock.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock.apk)** (Android 8 or later), open it and tap *Usar Dock como pantalla de inicio* to make it your
-home screen. A dock with up to five apps, and the app menu with search (button or swipe up). Long-press an app to pin, move or
+home screen. A dock with up to five apps, and the app menu with search (button or swipe up): apps, their shortcuts, Settings screens and, only if you grant access, your files by name. Long-press an app to pin, move or
 uninstall it. No widgets, folders or notification badges.
 
 ## Privacy

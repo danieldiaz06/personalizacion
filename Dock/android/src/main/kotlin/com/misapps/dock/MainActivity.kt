@@ -184,8 +184,11 @@ class MainActivity : Activity() {
                 if (l.isNotEmpty()) f += Fila.Titulo(titulo)
                 f += l
             }
+            fun de(paquete: String?) = apps.todas.find { it.sitio.packageName == paquete }
+            // Algunas pantallas son de otro paquete sin icono propio.
+            val losAjustes by lazy { de(packageManager.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName) }
             fun ajustes() = seccion("Ajustes", r.ajustes.map { a ->
-                Fila.Linea(a.texto, "", apps.todas.find { it.sitio.packageName == a.paquete }?.icono(dp(56))) { ir(a.intento) }
+                Fila.Linea(a.texto, "", (de(a.paquete) ?: losAjustes)?.icono(dp(56))) { ir(a.intento) }
             })
             if (r.ajustesAntes) ajustes()
             if (r.apps.isNotEmpty()) f += Fila.Titulo("Apps")

@@ -234,7 +234,7 @@ class Buscar(private val c: Context, private val apps: Apps) {
             ApplicationInfo.CATEGORY_AUDIO to "musica audio sonido",
             ApplicationInfo.CATEGORY_VIDEO to "video peliculas series",
             ApplicationInfo.CATEGORY_IMAGE to "fotos imagenes",
-            ApplicationInfo.CATEGORY_SOCIAL to "social chat mensajes redes",
+            ApplicationInfo.CATEGORY_SOCIAL to "social chat mensajes",
             ApplicationInfo.CATEGORY_NEWS to "noticias",
             ApplicationInfo.CATEGORY_MAPS to "mapas gps direcciones",
         )

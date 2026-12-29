@@ -41,6 +41,7 @@ extern "C" fn aviso(s: libc::c_int) {
 }
 
 /// Una casilla del Dock.
+#[allow(clippy::large_enum_variant)] // son una docena
 #[derive(Clone, PartialEq, Debug)]
 enum Que {
     Menu,
@@ -76,6 +77,8 @@ struct Dock {
     estado: String,
     antes: Instant,
     pintar: bool,
+    /// Hay que volver a pintar el menú.
+    pintar_lista: bool,
 }
 
 impl Dock {
@@ -119,6 +122,7 @@ impl Dock {
             estado: estado(),
             antes: Instant::now(),
             pintar: true,
+            pintar_lista: false,
         };
         d.rehacer();
         d.x.c.map_window(v)?;
@@ -508,7 +512,7 @@ impl Dock {
             Event::MotionNotify(b) if self.menu.is_some() => {
                 let m = self.menu.as_mut().unwrap();
                 if m.raton(i32::from(b.root_x) - m.caja.x, i32::from(b.root_y) - m.caja.y) {
-                    self.pintar_menu()?;
+                    self.pintar_lista = true;
                 }
             }
             Event::Expose(e) if mio(e.window) => self.pintar_menu()?,
@@ -566,7 +570,10 @@ impl Dock {
 
     fn paso(&mut self, p: Paso) -> R<()> {
         match p {
-            Paso::Sigue => self.pintar_menu(),
+            Paso::Sigue => {
+                self.pintar_lista = true;
+                Ok(())
+            }
             Paso::Cerrar => {
                 self.cerrar_menu();
                 Ok(())
@@ -639,6 +646,10 @@ impl Dock {
         while !SALIR.load(Ordering::Relaxed) {
             while let Some(s) = self.x.c.poll_for_event()? {
                 self.suceso(s)?;
+            }
+            // Una sola vez aunque se hayan pulsado varias teclas seguidas.
+            if std::mem::take(&mut self.pintar_lista) {
+                self.pintar_menu()?;
             }
             if MENU.swap(false, Ordering::Relaxed) {
                 // La misma orden lo abre y lo cierra.
