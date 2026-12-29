@@ -35,7 +35,12 @@ Los **puntos** debajo indican cuántas ventanas tiene abiertas la app (uno por v
 
 Sustituye al menú Inicio. Se abre en el centro de la pantalla con el icono **Apps** o con la **tecla Windows**:
 
-- **Buscar**: escribe nada más abrirlo. No distingue acentos, vale el principio de cualquier palabra y también las iniciales (`vsc` → Visual Studio Code). La última opción busca archivos con ese nombre en tu carpeta de usuario.
+- **Buscar**: escribe nada más abrirlo. No distingue acentos, vale el principio de cualquier palabra y también las iniciales (`vsc` → Visual Studio Code), y perdona una errata (`exel` → Excel). Encuentra:
+  - **Apps**, por su nombre o por lo que hacen (`navegador`, `captura`, `juegos`).
+  - **Lo que hay dentro de las apps**: las tareas de su menú de la barra de Windows (`incógnito` → nueva ventana de incógnito de Chrome).
+  - **Configuración** de Windows y Panel de control, con las mismas palabras que el menú Inicio (`bluetooth`, `modo oscuro`, `variables de entorno`), y abre la página exacta.
+  - **Archivos y carpetas** de tu carpeta de usuario, por su nombre. No usa el índice de Windows: funciona aunque esté apagado.
+  - Al final, buscar en el Explorador o en Google. Nada de lo que escribes sale del PC salvo que elijas esta última.
 - **Más usadas**: las que más abres y no están ya en el Dock. Sale del recuento que lleva Windows y de lo que abres desde el menú (`%APPDATA%\Dock\menu.json`); no sale del PC.
 - **Todas las apps**, por orden alfabético y con los iconos del Dock.
 - **Clic derecho** en una app: abrir, ejecutar como administrador, añadir o quitar del Dock, mostrar en la carpeta y desinstalar.
@@ -171,6 +176,7 @@ La versión de Linux está en [`linux/`](linux) y la de Android en [`android/`](
 - `src\DockIcons.cs`: los iconos en formato macOS (forma, placa y color).
 - `src\DockSettingsWindow.cs`: la ventana de ajustes.
 - `src\AppMenu.cs`: el menú de apps.
+- `src\MenuSearch.cs`: lo que encuentra el menú además de los nombres de las apps.
 - `src\WinKey.cs`: la tecla Windows.
 - `src\SystemPanel.cs`: la zona del sistema, sus ventanas y los avisos.
 - `src\Media.cs`, `src\QuickSettings.cs`, `src\TrayIcons.cs`, `src\ClaudeUsage.cs`, `src\SystemServices.cs`: lo que suena, la configuración rápida, los iconos de la bandeja, el uso de Claude, la batería y los ajustes de la zona.

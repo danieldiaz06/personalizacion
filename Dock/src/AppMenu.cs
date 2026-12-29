@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -38,6 +36,9 @@ namespace MacWin.Dock
             public string Id, Name, Plain;
             /// <summary>First letters of its words: "vsc" finds Visual Studio Code.</summary>
             public string Initials;
+            public string[] Words;
+            /// <summary>What it is for: "navegador" finds Chrome.</summary>
+            public string[] About;
             public DockPin Info;
         }
 
@@ -57,13 +58,21 @@ namespace MacWin.Dock
         readonly Grid stage = new Grid { Opacity = 0 };
         readonly TranslateTransform cardMove = new TranslateTransform();
         readonly TextBox box = new TextBox { BorderThickness = new Thickness(0), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, FontSize = 15, VerticalContentAlignment = VerticalAlignment.Center };
-        readonly TextBlock hint = new TextBlock { Text = "Buscar apps", FontSize = 15, Foreground = Theme.TextFaint, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
+        readonly TextBlock hint = new TextBlock { Text = "Buscar apps, ajustes y archivos", FontSize = 15, Foreground = Theme.TextFaint, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
         readonly StackPanel body = new StackPanel();
         readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Padding = new Thickness(0) };
 
         readonly List<Cell> cells = new List<Cell>();
         Cell selected;
         List<App> apps = new List<App>();
+        // what is found besides the apps: their tasks, and Windows' settings (null until they are read)
+        List<MenuSearch.Item> tasks = new List<MenuSearch.Item>(), windows;
+        readonly DispatcherTimer filesTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(130) };
+        StackPanel filesPanel;
+        /// <summary>The first of the last rows: files go before it.</summary>
+        Cell tail;
+        /// <summary>The selection was moved by hand: results that come later leave it alone.</summary>
+        bool moved;
         readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
         DateTime readAt = DateTime.MinValue;
         bool reading, holdOpen;
@@ -103,6 +112,7 @@ namespace MacWin.Dock
             Deactivated += (s, e) => { if (!holdOpen) CloseMenu(); };
             box.TextChanged += (s, e) => { hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Fill(); };
             PreviewKeyDown += OnKey;
+            filesTimer.Tick += (s, e) => { filesTimer.Stop(); FindFiles(); };
         }
 
         // =================================================================== layout
@@ -297,7 +307,12 @@ namespace MacWin.Dock
                         .Where(a => !AppCatalog.IsNoise(a.Name, a.AppId) && (!Demo || DemoApps.Contains(a.Name)))
                         .GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
                         .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
-                        .Select(a => { string plain = PlainText(a.Name); return new App { Id = a.AppId, Name = a.Name, Plain = plain, Initials = string.Concat(Words(plain).Select(w => w[0])), Info = a }; })
+                        .Select(a =>
+                        {
+                            string plain = MenuSearch.PlainText(a.Name);
+                            var words = MenuSearch.Words(plain);
+                            return new App { Id = a.AppId, Name = a.Name, Plain = plain, Words = words, Initials = string.Concat(words.Select(w => w[0])), About = MenuSearch.About(plain, a.Path), Info = a };
+                        })
                         .ToList();
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
@@ -308,6 +323,10 @@ namespace MacWin.Dock
                         if (same) return;
                         if (IsOpen) Fill(); else Prepare();
                     }));
+                    var inside = Demo ? new List<MenuSearch.Item>() : MenuSearch.ReadTasks(list.Select(a => new KeyValuePair<string, string>(a.Id, a.Name)));
+                    var conf = windows ?? MenuSearch.ReadSettings();   // these don't change while the Dock is open
+                    Dispatcher.BeginInvoke(new Action(() => { tasks = inside; if (conf.Count > 0) windows = conf; }));
+                    if (!Demo) new Thread(MenuSearch.ReadFiles) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
                     foreach (var a in list.Where(a => !have.Contains(a.Id)))
                     {
                         var img = (Minecraft.IsLauncherOrGame(a.Info.Path) ? Minecraft.Icon() : null) ?? ShellImages.Get(@"shell:AppsFolder\" + a.Id, px);
@@ -361,7 +380,10 @@ namespace MacWin.Dock
             body.Children.Clear();
             cells.Clear();
             selected = null;
-            string q = PlainText(box.Text.Trim());
+            moved = false;
+            filesPanel = null;
+            filesTimer.Stop();
+            string q = MenuSearch.PlainText(box.Text.Trim());
             if (q.Length == 0)
             {
                 var top = Frequent();
@@ -370,13 +392,69 @@ namespace MacWin.Dock
             }
             else
             {
-                var found = apps.Select(a => new { a, s = Score(a, q) }).Where(x => x.s > 0)
-                    .OrderByDescending(x => x.s).ThenByDescending(x => Usage.Of(x.a.Id)).ThenBy(x => x.a.Name.Length).Select(x => x.a).ToList();
-                if (found.Count > 0) Section("Apps", found);
-                FilesRow(box.Text.Trim());
+                string text = box.Text.Trim();
+                var asked = MenuSearch.Asked(q);
+                var found = apps.Select(a => new { a, s = Score(a, q, asked) }).Where(x => x.s > 0)
+                    .OrderByDescending(x => x.s).ThenByDescending(x => Usage.Of(x.a.Id)).ThenBy(x => x.a.Name.Length).ToList();
+                if (found.Count == 0)   // perhaps a slip: "exel", "sptify"
+                    found = apps.Select(a => new { a, s = asked.All(t => a.Words.Any(w => MenuSearch.Near(t, w))) ? 30 : 0 }).Where(x => x.s > 0)
+                        .OrderByDescending(x => Usage.Of(x.a.Id)).Take(Columns).ToList();
+                // the ones only related with the search, a couple of rows at most
+                int named = found.Count(x => x.s >= ByName);
+                var show = found.Take(Math.Max(named, 2 * Columns)).Select(x => x.a).ToList();
+                var inside = MenuSearch.Best(tasks.Where(t => q.Length >= 3), q, asked, 5, out _);
+                var conf = MenuSearch.Best(windows ?? new List<MenuSearch.Item>(), q, asked, 5, out int confTop);
+
+                // "bluetooth" is a setting before anything an app may have to do with it
+                bool confFirst = named == 0 && confTop >= 100;
+                if (confFirst) Rows("Configuración", conf);
+                if (show.Count > 0) Section("Apps", show);
+                Rows("En tus apps", inside);
+                if (!confFirst) Rows("Configuración", conf);
+                body.Children.Add(filesPanel = new StackPanel());
+                tail = Row("Buscar archivos con «" + text + "»", null, Theme.G_Folder, () => SearchFiles(text), body);
+                Row("Buscar «" + text + "» en Google", null, Theme.G_Search, () => Start("https://www.google.com/search?q=" + Uri.EscapeDataString(text)), body);
+                if (!Demo) filesTimer.Start();
             }
             if (cells.Count > 0) Select(cells[0], false);
             scroll.ScrollToTop();
+        }
+
+        /// <summary>Looks for the files in the background and adds them when they come, if the search is still the same.</summary>
+        void FindFiles()
+        {
+            var panel = filesPanel;
+            string plain = MenuSearch.PlainText(box.Text.Trim());
+            int px = (int)Math.Round(RowIcon * dpi * (DockApp.ShotMode ? 2 : 1));
+            var t = new Thread(() =>
+            {
+                var files = MenuSearch.Files(plain, MenuSearch.Asked(plain), 6).Select(f => new { path = f, img = ShellImages.ForFile(f, px) }).ToList();
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (files.Count == 0 || panel == null || panel != filesPanel) return;
+                    bool nothing = !moved && selected == tail;
+                    panel.Children.Add(Heading("Archivos"));
+                    int at = cells.IndexOf(tail);
+                    foreach (var f in files)
+                    {
+                        var c = Row(Path.GetFileName(f.path), Path.GetFileName(Path.GetDirectoryName(f.path)), null, () => Start(f.path), panel, at++);
+                        c.Img.Source = f.img;
+                        c.Root.ToolTip = f.path;
+                        c.Root.MouseRightButtonUp += (s, e) =>
+                        {
+                            Select(c, false);
+                            var m = new ContextMenu();
+                            Item(m, "Abrir", c.Run);
+                            Item(m, "Mostrar en la carpeta", () => { try { Process.Start("explorer.exe", "/select,\"" + f.path + "\""); } catch { } });
+                            OpenContext(m, c.Root);
+                            e.Handled = true;
+                        };
+                    }
+                    if (nothing) Select(cells[0], false);
+                }));
+            }) { IsBackground = true };
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
         }
 
         /// <summary>The most opened apps that aren't already in the Dock.</summary>
@@ -390,7 +468,7 @@ namespace MacWin.Dock
 
         void Section(string title, List<App> list)
         {
-            body.Children.Add(new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Theme.TextDim, Margin = new Thickness(8, 8, 0, 6) });
+            body.Children.Add(Heading(title));
             var wrap = new WrapPanel { Width = Columns * CellW, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var a in list) wrap.Children.Add(Tile(a).Root);
             body.Children.Add(wrap);
@@ -411,21 +489,48 @@ namespace MacWin.Dock
             return c;
         }
 
-        /// <summary>Last result: look for files with that name.</summary>
-        void FilesRow(string text)
+        static TextBlock Heading(string text) => new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Theme.TextDim, Margin = new Thickness(8, 8, 0, 6) };
+
+        void Rows(string title, List<MenuSearch.Item> list)
         {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
-            sp.Children.Add(Theme.Glyph(Theme.G_Folder, 15, Theme.TextDim));
-            sp.Children.Add(new TextBlock { Text = "Buscar archivos con «" + text + "»", Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 520 });
-            var c = new Cell { Run = () => { CloseMenu(); SearchFiles(text); } };
-            c.Root = new Border { Width = Columns * CellW, Height = 38, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(10), Background = Brushes.Transparent, Margin = new Thickness(0, 8, 0, 0), Child = sp };
-            Wire(c);
-            body.Children.Add(c.Root);
+            if (list.Count == 0) return;
+            body.Children.Add(Heading(title));
+            foreach (var i in list)
+            {
+                var app = i.OwnerId == null ? null : apps.FirstOrDefault(a => a.Id == i.OwnerId);
+                var c = Row(i.Title, i.Owner, app != null ? null : string.IsNullOrEmpty(i.Glyph) ? Theme.G_Settings : i.Glyph, i.Run, body);
+                if (app == null) continue;
+                c.App = app;
+                c.Img.Source = Picture(app);
+            }
         }
 
-        void Wire(Cell c)
+        const double RowIcon = 22;
+
+        /// <summary>A result in one line: a symbol, or the picture of the cell if there is none, what it is, and where at the end.</summary>
+        Cell Row(string text, string where, string glyph, Action open, Panel into, int at = -1)
         {
-            cells.Add(c);
+            var c = new Cell { Run = () => { CloseMenu(); open(); } };
+            c.Img = new Image { Width = RowIcon, Height = RowIcon, Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapScalingMode(c.Img, BitmapScalingMode.HighQuality);
+            var line = new DockPanel { Margin = new Thickness(10, 0, 12, 0) };
+            line.Children.Add(new Border { Width = 24, Child = glyph == null ? c.Img : (UIElement)Theme.Glyph(glyph, 16, Theme.TextDim) });
+            if (!string.IsNullOrEmpty(where))
+            {
+                var end = new TextBlock { Text = where, FontSize = 12, Foreground = Theme.TextDim, Margin = new Thickness(14, 0, 0, 0), MaxWidth = 200, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                DockPanel.SetDock(end, System.Windows.Controls.Dock.Right);
+                line.Children.Add(end);
+            }
+            line.Children.Add(new TextBlock { Text = text, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            c.Root = new Border { Width = Columns * CellW, Height = 36, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(10), Background = Brushes.Transparent, Child = line };
+            Wire(c, at);
+            into.Children.Add(c.Root);
+            return c;
+        }
+
+        void Wire(Cell c, int at = -1)
+        {
+            cells.Insert(at < 0 ? cells.Count : at, c);
             // only when the mouse really moves: scrolling with the keys under a still mouse must not change the selection
             c.Root.MouseMove += (s, e) =>
             {
@@ -433,6 +538,7 @@ namespace MacWin.Dock
                 var p = new Point(pt.X, pt.Y);
                 if (p == lastMouse) return;
                 lastMouse = p;
+                moved = true;
                 Select(c, false);
             };
             c.Root.MouseLeftButtonUp += (s, e) => { c.Run(); e.Handled = true; };
@@ -451,26 +557,19 @@ namespace MacWin.Dock
 
         // =================================================================== search
 
-        static string PlainText(string s)
-        {
-            var sb = new StringBuilder();
-            foreach (char ch in (s ?? "").Normalize(NormalizationForm.FormD))
-                if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) sb.Append(char.ToLowerInvariant(ch));
-            return sb.ToString();
-        }
+        /// <summary>From this score on, the app was found by its name.</summary>
+        const int ByName = 60;
 
-        static string[] Words(string plain) => plain.Split(new[] { ' ', '-', '_', '.', '(', ')', ':', '/', '+', '&' }, StringSplitOptions.RemoveEmptyEntries);
-
-        /// <summary>How well an app fits what was typed: its start, a word's start, inside it, or its initials. 0 = no.</summary>
-        static int Score(App a, string q)
+        /// <summary>How well an app fits what was typed: its start, a word's start, its initials, inside it, or what it is for. 0 = no.</summary>
+        static int Score(App a, string q, string[] asked)
         {
-            if (a.Plain == q) return 6;
-            if (a.Plain.StartsWith(q, StringComparison.Ordinal)) return 5;
-            var words = Words(a.Plain);
+            if (a.Plain == q) return 100;
+            if (a.Plain.StartsWith(q, StringComparison.Ordinal)) return 90;
             // every word typed starts some word of the name, in any order
-            if (Words(q).Length > 0 && Words(q).All(t => words.Any(w => w.StartsWith(t, StringComparison.Ordinal)))) return 4;
-            if (q.Length >= 2 && a.Initials.StartsWith(q, StringComparison.Ordinal)) return 3;
-            if (a.Plain.IndexOf(q, StringComparison.Ordinal) >= 0) return 2;
+            if (MenuSearch.AllIn(asked, a.Words)) return 80;
+            if (q.Length >= 2 && a.Initials.StartsWith(q, StringComparison.Ordinal)) return 70;
+            if (a.Plain.IndexOf(q, StringComparison.Ordinal) >= 0) return ByName;
+            if (q.Length >= 3 && MenuSearch.AllIn(asked, a.Words.Concat(a.About))) return 40;
             return 0;
         }
 
@@ -502,6 +601,7 @@ namespace MacWin.Dock
         void Go(int dx, int dy)
         {
             if (selected == null || cells.Count == 0) return;
+            moved = true;
             int i = cells.IndexOf(selected);
             if (dx != 0) { Select(cells[Math.Max(0, Math.Min(cells.Count - 1, i + dx))], true); return; }
             // up or down: the nearest one in the next row, also from one group to the other

@@ -12,7 +12,7 @@
 
 ## Features
 
-- **Its own apps menu** instead of Start, from the Apps icon or the Windows key: search (also by initials), most used apps, all apps and power options.
+- **Its own apps menu** instead of Start, from the Apps icon or the Windows key: search (also by initials), most used apps, all apps and power options. The search also finds apps by what they do, the tasks inside them, Windows settings and your files, and forgives a typo.
 - **Pinned and open apps** with magnification, window-count dots and live window previews on hover.
 - **System area** on the right, in the taskbar's order: now playing (cover art and an equalizer),
   timer, **Claude usage** (5-hour and weekly limits), tray icons, a file shelf, network / volume /
