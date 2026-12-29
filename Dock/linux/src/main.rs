@@ -4,6 +4,7 @@
 mod actualizar;
 mod ajustes;
 mod apps;
+mod buscar;
 mod dibujo;
 mod menu;
 mod x;
@@ -389,7 +390,8 @@ impl Dock {
             self.hechos.clear();
             self.rehacer();
         }
-        let que = Contenido::Apps { busqueda: String::new(), todas: self.apps.clone(), lista: vec![], elegida: 0, fila: 0 };
+        buscar::leer_archivos();
+        let que = Contenido::Apps(menu::Apps::nueva(self.apps.clone()));
         self.menu = Some(Menu::abrir(&self.x, que, self.monitor.x + self.monitor.w / 2, self.base(), self.monitor, &self.f)?);
         self.pintar_menu()
     }
@@ -407,12 +409,10 @@ impl Dock {
         let f = self.f.clone();
         // Los iconos se hacen antes: el menú está fuera de `self` mientras se pinta.
         let mut hechos = HashMap::new();
-        if let Contenido::Apps { todas, lista, fila, .. } = &m.que {
-            for a in lista.iter().skip(fila * menu::COLUMNAS).take(menu::FILAS * menu::COLUMNAS).map(|&i| &todas[i]) {
-                hechos.insert(a.id.clone(), self.icono(Some(a), &a.id, None));
-            }
+        for a in m.a_la_vista() {
+            hechos.insert(a.id.clone(), self.icono(Some(a), &a.id, None));
         }
-        let r = m.pintar(&self.x, &f, |a| hechos.remove(&a.id).unwrap_or_else(|| Pixmap::new(1, 1).unwrap()));
+        let r = m.pintar(&self.x, &f, |a| hechos.get(&a.id).cloned());
         self.menu = Some(m);
         r
     }
@@ -439,6 +439,10 @@ impl Dock {
         match a {
             Accion::Nada => return Ok(()),
             Accion::Abrir(id) => self.abrir_app(&id),
+            Accion::Lanzar(o) => {
+                apps::lanzar(&o);
+                return Ok(());
+            }
             Accion::Ventana(v) => self.x.activar(v),
             Accion::Cerrar(v) => v.into_iter().for_each(|v| self.x.cerrar(v)),
             Accion::Fijar(id) => {
@@ -568,6 +572,11 @@ impl Dock {
                 Ok(())
             }
             Paso::Hacer(a) => self.hacer(a),
+            Paso::Archivo(p, x) => {
+                let centro = self.menu.as_ref().map_or(0, |m| m.caja.x) + x;
+                let con = |p: &std::path::Path| Accion::Lanzar(vec!["xdg-open".into(), p.to_string_lossy().into_owned()]);
+                self.mostrar(vec![linea("Abrir", con(&p)), linea("Mostrar en la carpeta", con(p.parent().unwrap_or(&p)))], centro)
+            }
             Paso::Opciones(id, x) => {
                 let centro = self.menu.as_ref().map_or(0, |m| m.caja.x) + x;
                 let fija = self.ajustes.apps.contains(&id);

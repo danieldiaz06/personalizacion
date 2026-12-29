@@ -25,7 +25,7 @@ tocar() {
 }
 tocar 'content-desc="Apps"'
 adb exec-out screencap -p > capturas/dock-menu.png
-tocar 'text="Buscar apps"'
+tocar 'text="Buscar apps, ajustes y archivos"'
 adb shell input text settin
 sleep 2
 adb exec-out screencap -p > capturas/dock-buscar.png
@@ -35,4 +35,35 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q com.
 adb shell input keyevent HOME
 sleep 2
 adb exec-out screencap -p > capturas/dock-vuelta.png
+# Un ajuste, una app por lo que hace, lo que hay dentro de una app y un archivo.
+buscar() {
+  adb shell input keyevent HOME; sleep 1.5
+  tocar 'content-desc="Apps"'; tocar 'text="Buscar apps, ajustes y archivos"'
+  adb shell input text "$1"; sleep 2
+  adb exec-out screencap -p > "capturas/dock-$2.png"
+}
+sale() {
+  for _ in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/v.xml | grep -q dumped && break; sleep 1; done
+  adb shell cat /sdcard/v.xml | tr '>' '\n' | grep -q "text=\"$1\"" || { echo "No sale: $1"; adb shell cat /sdcard/v.xml | grep -o 'text="[^"]\+"'; exit 1; }
+}
+buscar bluetooth ajuste
+sale Bluetooth
+adb shell input keyevent ENTER; sleep 3
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q com.android.settings
+buscar navegador uso
+sale Chrome
+buscar incog dentro
+adb shell dumpsys shortcut com.android.chrome | grep -iE "shortLabel|title" | head
+adb shell input keyevent HOME
+adb shell appops set --uid $P MANAGE_EXTERNAL_STORAGE allow
+adb push Dock/docs/screenshots/dock.png "/sdcard/Download/Practica de redes.png"
+adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null; sleep 3
+buscar redes archivo
+sleep 2
+sale "Practica de redes.png"
+tocar 'text="Practica de redes.png"'
+sleep 2
+adb exec-out screencap -p > capturas/dock-archivo-abierto.png
+if adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q $P; then echo "No se abre el archivo"; exit 1; fi
+adb shell input keyevent HOME; sleep 2
 if adb logcat -d -s AndroidRuntime:E | grep "$P"; then exit 1; fi

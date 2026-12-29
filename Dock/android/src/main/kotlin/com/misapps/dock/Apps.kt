@@ -22,6 +22,7 @@ import java.text.Normalizer
 
 class App(val sitio: ComponentName, val nombre: String, private val info: LauncherActivityInfo) {
     val id: String = sitio.flattenToShortString()
+    val categoria: Int get() = info.applicationInfo.category
     private var hecho: Bitmap? = null
 
     fun icono(lado: Int): Bitmap = hecho?.takeIf { it.width == lado } ?: Iconos.dibujar(info.getIcon(0), lado).also { hecho = it }
@@ -66,21 +67,16 @@ class Apps(private val c: Context) {
         .mapNotNull { paquete -> todas.find { it.sitio.packageName == paquete }?.id }
         .distinct()
 
-    fun buscar(t: String): List<App> = todas.filter { coincide(it.nombre, t) }
+    /** Ya se ha ofrecido buscar en los archivos: no se insiste. */
+    var archivosOfrecidos: Boolean
+        get() = p.getBoolean("archivos", false)
+        set(v) = p.edit().putBoolean("archivos", v).apply()
 
     companion object {
         const val MAXIMO = 5
 
         /** Minúsculas y sin acentos, para buscar y ordenar. */
         fun simple(t: String): String = Normalizer.normalize(t.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-
-        /** Vale el principio de cualquier palabra o las iniciales: «vsc» → Visual Studio Code. */
-        fun coincide(nombre: String, busqueda: String): Boolean {
-            val n = simple(nombre)
-            val b = simple(busqueda.trim())
-            val palabras = n.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-            return b.isEmpty() || n.startsWith(b) || palabras.any { it.startsWith(b) } || palabras.joinToString("") { it.take(1) }.startsWith(b) || " $b" in n
-        }
     }
 }
 
@@ -121,6 +117,26 @@ object Iconos {
         forma(n),
         Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, n, Color.rgb(0x4A, 0x4B, 0x51), Color.rgb(0x2C, 0x2D, 0x31), Shader.TileMode.CLAMP) },
     )
+
+    /** Una hoja, para los archivos. */
+    fun hoja(lado: Int): Bitmap = simbolo(lado) { l, n, p ->
+        p.color = Color.rgb(0xE6, 0xE7, 0xEA)
+        l.drawRoundRect(n * 0.17f, n * 0.06f, n * 0.83f, n * 0.94f, n * 0.1f, n * 0.1f, p)
+        p.color = Color.rgb(0x8A, 0x8D, 0x94)
+        for (i in 0..3) (n * (0.26f + 0.15f * i)).let { y -> l.drawRect(n * 0.3f, y, n * if (i == 3) 0.54f else 0.7f, y + n * 0.06f, p) }
+    }
+
+    fun lupa(lado: Int): Bitmap = simbolo(lado) { l, n, p ->
+        p.color = Color.rgb(0xA9, 0xAD, 0xB4)
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = n * 0.08f
+        l.drawCircle(n * 0.43f, n * 0.43f, n * 0.27f, p)
+        l.drawLine(n * 0.63f, n * 0.63f, n * 0.85f, n * 0.85f, p)
+    }
+
+    private fun simbolo(lado: Int, f: (Canvas, Float, Paint) -> Unit): Bitmap =
+        Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888).also { f(Canvas(it), lado.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG)) }
 
     /** El botón del menú: nueve puntos. */
     fun menu(lado: Int): Bitmap {

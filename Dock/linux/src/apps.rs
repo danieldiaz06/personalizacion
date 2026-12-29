@@ -14,6 +14,14 @@ pub struct App {
     pub clase: String,
     pub terminal: bool,
     pub visible: bool,
+    /// Con qué más se la puede buscar, además de su nombre.
+    pub para: Vec<String>,
+    /// Lo que ofrece hacer dentro («Nueva ventana privada»): nombre y orden.
+    pub acciones: Vec<(String, String)>,
+    /// Un panel de la configuración del escritorio: no sale en la lista de apps, pero se encuentra al buscar.
+    pub ajuste: bool,
+    /// Los escritorios para los que es (OnlyShowIn).
+    pub solo_en: String,
 }
 
 /// Lee la sección principal de un .desktop, con el nombre en español si lo tiene.
@@ -21,10 +29,23 @@ pub fn leer(id: &str, texto: &str) -> Option<App> {
     let mut a = App { id: id.into(), visible: true, ..Default::default() };
     let mut dentro = false;
     let mut en_espanol = false;
+    let (mut generico, mut claves, mut categorias) = ([const { String::new() }; 2], [const { String::new() }; 2], String::new());
+    // La acción que se está leyendo: nombre, si está en español, y orden.
+    let mut accion: Option<(String, bool, String)> = None;
     for l in texto.lines().map(str::trim) {
         if l.starts_with('[') {
             dentro = l == "[Desktop Entry]";
+            a.guardar_accion(accion.take());
+            accion = l.starts_with("[Desktop Action ").then(Default::default);
             continue;
+        }
+        if let (Some(x), Some((k, v))) = (&mut accion, l.split_once('=')) {
+            match k.trim() {
+                "Name[es]" => (x.0, x.1) = (v.trim().into(), true),
+                "Name" if !x.1 => x.0 = v.trim().into(),
+                "Exec" => x.2 = v.trim().into(),
+                _ => {}
+            }
         }
         let Some((k, v)) = l.split_once('=').filter(|_| dentro) else { continue };
         let v = v.trim();
@@ -38,9 +59,19 @@ pub fn leer(id: &str, texto: &str) -> Option<App> {
             "Icon" => a.icono = v.into(),
             "StartupWMClass" => a.clase = v.to_lowercase(),
             "Terminal" => a.terminal = v == "true",
+            "GenericName" => generico[0] = v.into(),
+            "GenericName[es]" => generico[1] = v.into(),
+            "Keywords" | "X-KDE-Keywords" => claves[0] = v.into(),
+            "Keywords[es]" | "X-KDE-Keywords[es]" => claves[1] = v.into(),
+            "Categories" => categorias = v.into(),
+            "OnlyShowIn" => a.solo_en = v.into(),
             _ => {}
         }
     }
+    a.guardar_accion(accion);
+    let panel = ["gnome-control-center", "systemsettings", "kcmshell", "cinnamon-settings", "mate-", "xfce4-"].iter().any(|p| a.orden.rsplit('/').next().unwrap_or_default().starts_with(p));
+    a.ajuste = !a.visible && (panel || categorias.split(';').any(|c| c == "Settings" || c == "X-GNOME-Settings-Panel"));
+    a.para = crate::buscar::para_que(&a.nombre, &categorias, &[generico, claves].concat().join(" "));
     (!a.nombre.is_empty() && !a.orden.is_empty()).then_some(a)
 }
 
@@ -77,6 +108,11 @@ pub fn instaladas() -> Vec<App> {
         buscar(&c.join("applications"), "", 2, &mut m);
     }
     let mut v: Vec<App> = m.into_values().flatten().collect();
+    let escritorio = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    for a in v.iter_mut().filter(|a| a.ajuste) {
+        let suyo = a.solo_en.is_empty() || a.solo_en.split(';').any(|s| !s.is_empty() && escritorio.split(':').any(|e| e == s));
+        a.ajuste = suyo && argumentos(&a.orden).first().is_some_and(|p| Path::new(p).is_absolute() && Path::new(p).is_file() || existe(p));
+    }
     v.sort_by_cached_key(|a| simple(&a.nombre));
     v
 }
@@ -95,14 +131,6 @@ pub fn simple(t: &str) -> String {
             c => c,
         })
         .collect()
-}
-
-/// Vale el principio de cualquier palabra o las iniciales: «vsc» → Visual Studio Code.
-pub fn coincide(nombre: &str, busqueda: &str) -> bool {
-    let (n, b) = (simple(nombre), simple(busqueda.trim()));
-    let palabras: Vec<&str> = n.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty()).collect();
-    let iniciales: String = palabras.iter().filter_map(|p| p.chars().next()).collect();
-    b.is_empty() || n.starts_with(&b) || iniciales.starts_with(&b) || palabras.iter().any(|p| p.starts_with(&b)) || n.contains(&format!(" {b}"))
 }
 
 /// Las palabras de Exec, sin los huecos para archivos (%f, %U...).
@@ -140,14 +168,25 @@ pub fn existe(programa: &str) -> bool {
 }
 
 impl App {
+    fn guardar_accion(&mut self, a: Option<(String, bool, String)>) {
+        if let Some((nombre, _, orden)) = a.filter(|a| !a.0.is_empty() && !a.2.is_empty()) {
+            self.acciones.push((nombre, orden));
+        }
+    }
+
     pub fn abrir(&self) {
-        let mut a = argumentos(&self.orden);
+        lanzar(&self.con_orden(&self.orden));
+    }
+
+    /// El programa y sus argumentos para esa orden suya, con la terminal delante si la necesita.
+    pub fn con_orden(&self, orden: &str) -> Vec<String> {
+        let mut a = argumentos(orden);
         if self.terminal {
             let t = ["x-terminal-emulator", "konsole", "gnome-terminal", "xfce4-terminal", "alacritty", "kitty", "xterm"];
-            let Some(t) = t.into_iter().find(|t| existe(t)) else { return };
+            let Some(t) = t.into_iter().find(|t| existe(t)) else { return vec![] };
             a.splice(0..0, [t.to_owned(), if t == "gnome-terminal" { "--".into() } else { "-e".into() }]);
         }
-        lanzar(&a);
+        a
     }
 
     /// ¿Es de esta app una ventana con esa clase de X11?
@@ -305,11 +344,5 @@ mod pruebas {
     #[test]
     fn orden_con_comillas() {
         assert_eq!(argumentos(r#""/opt/Mi App/app" --url %u "a \"b\"" 100%%"#), ["/opt/Mi App/app", "--url", "a \"b\"", "100%"]);
-    }
-
-    #[test]
-    fn busqueda() {
-        assert!(coincide("Visual Studio Code", "vsc") && coincide("Visual Studio Code", "code") && coincide("Música", "mus"));
-        assert!(!coincide("Visual Studio Code", "udio"));
     }
 }

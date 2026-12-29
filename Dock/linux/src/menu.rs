@@ -1,15 +1,24 @@
 //! Lo que se abre encima del Dock: el menú de apps y los menús del clic derecho.
 
-use crate::apps::{self, App};
+use crate::apps::App;
+use crate::buscar::{self, Archivo, Cosa, Dibujo};
 use crate::dibujo::{self, Lienzo};
 use crate::x::{Caja, R, X};
 use ab_glyph::FontRef;
-use tiny_skia::Pixmap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tiny_skia::{Pixmap, PixmapPaint, Transform};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::*;
 
-pub const COLUMNAS: usize = 6;
-pub const FILAS: usize = 4;
+const COLUMNAS: usize = 6;
+const FILAS: usize = 4;
+/// Alto de una fila de iconos, de un título y de un resultado de una línea.
+const FILA: f32 = 112.0;
+const TITULO: f32 = 28.0;
+const LINEA: f32 = 38.0;
+/// Donde empieza la lista, bajo el buscador.
+const ARRIBA: f32 = 76.0;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Accion {
@@ -25,6 +34,7 @@ pub enum Accion {
     /// Pregunta antes: «Apagar» y la orden.
     Preguntar(&'static str, &'static [&'static str]),
     Orden(&'static [&'static str]),
+    Lanzar(Vec<String>),
     Sesion,
     Salir,
 }
@@ -40,8 +50,93 @@ pub fn linea(texto: impl Into<String>, accion: Accion) -> Linea {
 }
 
 pub enum Contenido {
-    Apps { busqueda: String, todas: Vec<App>, lista: Vec<usize>, elegida: usize, fila: usize },
+    Apps(Apps),
     Lista { lineas: Vec<Linea>, elegida: Option<usize> },
+}
+
+/// Algo que se puede elegir y su sitio en la lista (sin contar lo que se ha bajado).
+struct Sitio {
+    caja: (f32, f32, f32, f32),
+    cosa: Cosa,
+}
+
+pub struct Apps {
+    busqueda: String,
+    todas: Vec<App>,
+    archivos: Arc<Vec<Archivo>>,
+    lista: Vec<Sitio>,
+    titulos: Vec<(f32, &'static str)>,
+    elegida: usize,
+    /// Cuánto se ha bajado y cuánto mide todo.
+    baja: f32,
+    alto: f32,
+}
+
+impl Apps {
+    pub fn nueva(todas: Vec<App>) -> Self {
+        Self { busqueda: String::new(), todas, archivos: Default::default(), lista: vec![], titulos: vec![], elegida: 0, baja: 0.0, alto: 0.0 }
+    }
+
+    /// Busca y coloca lo encontrado: las apps en cuadrícula y lo demás en líneas.
+    fn colocar(&mut self, ancho: f32, e: f32) {
+        (self.elegida, self.baja, self.alto) = (0, 0.0, 0.0);
+        self.lista.clear();
+        self.titulos.clear();
+        let secciones = if self.busqueda.trim().is_empty() {
+            let cosas = (0..self.todas.len()).filter(|&i| self.todas[i].visible).map(Cosa::App).collect();
+            vec![buscar::Seccion { titulo: "", cosas }]
+        } else {
+            self.archivos = buscar::archivos();
+            buscar::resultados(&self.todas, &self.archivos, &self.busqueda, COLUMNAS)
+        };
+        let columna = ancho / COLUMNAS as f32;
+        for s in secciones {
+            if !s.titulo.is_empty() {
+                self.titulos.push((self.alto, s.titulo));
+                self.alto += TITULO * e;
+            }
+            let mut n = 0;
+            for cosa in s.cosas {
+                let caja = if matches!(cosa, Cosa::App(_)) {
+                    let c = ((n % COLUMNAS) as f32 * columna, self.alto + (n / COLUMNAS) as f32 * FILA * e, columna, 106.0 * e);
+                    n += 1;
+                    c
+                } else {
+                    self.alto += LINEA * e;
+                    (0.0, self.alto - LINEA * e, ancho, 36.0 * e)
+                };
+                self.lista.push(Sitio { caja, cosa });
+            }
+            self.alto += n.div_ceil(COLUMNAS) as f32 * FILA * e;
+        }
+    }
+
+    fn bajar(&mut self, a: f32, e: f32) {
+        self.baja = a.clamp(0.0, (self.alto - FILAS as f32 * FILA * e).max(0.0));
+    }
+
+    /// La que está más cerca en la fila de arriba o de abajo.
+    fn vecina(&self, abajo: bool) -> usize {
+        let Some(de) = self.lista.get(self.elegida) else { return 0 };
+        let lejos = |s: &Sitio| if abajo { s.caja.1 - de.caja.1 } else { de.caja.1 - s.caja.1 };
+        let otras = self.lista.iter().enumerate().filter(|(_, s)| lejos(s) > 1.0);
+        otras.min_by(|(_, a), (_, b)| (lejos(a), (a.caja.0 - de.caja.0).abs()).partial_cmp(&(lejos(b), (b.caja.0 - de.caja.0).abs())).unwrap()).map_or(self.elegida, |x| x.0)
+    }
+
+    /// Deja a la vista la elegida, con el título de la lista si es de las primeras.
+    fn seguir(&mut self, e: f32) {
+        let Some(s) = self.lista.get(self.elegida) else { return };
+        let (y, fin) = (s.caja.1, s.caja.1 + if matches!(s.cosa, Cosa::App(_)) { FILA } else { LINEA } * e);
+        let y = if y <= self.lista[0].caja.1 { 0.0 } else { y };
+        self.bajar(self.baja.clamp((fin - FILAS as f32 * FILA * e).min(y), y), e);
+    }
+
+    fn accion(&self, i: usize) -> Accion {
+        match &self.lista[i].cosa {
+            Cosa::App(a) => Accion::Abrir(self.todas[*a].id.clone()),
+            Cosa::Fila { orden, .. } => Accion::Lanzar(orden.clone()),
+        }
+    }
 }
 
 pub struct Menu {
@@ -58,6 +153,8 @@ pub enum Paso {
     Hacer(Accion),
     /// Clic derecho en una app del menú.
     Opciones(String, i32),
+    /// Y en un archivo.
+    Archivo(PathBuf, i32),
 }
 
 impl Menu {
@@ -65,7 +162,7 @@ impl Menu {
     pub fn abrir(x: &X, que: Contenido, centro: i32, base: i32, m: Caja, f: &FontRef) -> R<Self> {
         let e = x.escala;
         let (w, h) = match &que {
-            Contenido::Apps { .. } => (680.0 * e, (76.0 + FILAS as f32 * 112.0 + 16.0) * e),
+            Contenido::Apps(_) => (680.0 * e, (ARRIBA + FILAS as f32 * FILA + 16.0) * e),
             Contenido::Lista { lineas, .. } => {
                 let ancho = lineas.iter().map(|l| dibujo::ancho(f, 14.0 * e, &l.texto)).fold(0.0, f32::max);
                 ((ancho + 56.0 * e).clamp(180.0 * e, 380.0 * e), lineas.iter().map(|l| alto(l, e)).sum::<f32>() + 12.0 * e)
@@ -102,13 +199,26 @@ impl Menu {
     }
 
     fn filtrar(&mut self) {
-        if let Contenido::Apps { busqueda, todas, lista, elegida, fila } = &mut self.que {
-            *lista = (0..todas.len()).filter(|&i| todas[i].visible && apps::coincide(&todas[i].nombre, busqueda)).collect();
-            (*elegida, *fila) = (0, 0);
+        let ancho = self.caja.w as f32 - 40.0 * self.e;
+        if let Contenido::Apps(a) = &mut self.que {
+            a.colocar(ancho, self.e);
         }
     }
 
-    pub fn pintar(&self, x: &X, f: &FontRef, mut icono: impl FnMut(&App) -> Pixmap) -> R<()> {
+    /// Las apps cuyo icono hace falta para pintar.
+    pub fn a_la_vista(&self) -> Vec<&App> {
+        let Contenido::Apps(a) = &self.que else { return vec![] };
+        let hasta = a.baja + FILAS as f32 * FILA * self.e;
+        let vistos = a.lista.iter().filter(|s| s.caja.1 + s.caja.3 > a.baja && s.caja.1 < hasta);
+        vistos
+            .filter_map(|s| match s.cosa {
+                Cosa::App(i) | Cosa::Fila { dibujo: Dibujo::App(i), .. } => Some(&a.todas[i]),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn pintar(&self, x: &X, f: &FontRef, icono: impl Fn(&App) -> Option<Pixmap>) -> R<()> {
         let e = self.e;
         let (w, h) = (self.caja.w as f32, self.caja.h as f32);
         let mut l = Lienzo::nuevo(self.caja.w as u32, self.caja.h as u32);
@@ -136,40 +246,64 @@ impl Menu {
                     y += alto;
                 }
             }
-            Contenido::Apps { busqueda, todas, lista, elegida, fila } => {
+            Contenido::Apps(a) => {
                 l.caja((20.0 * e, 18.0 * e, w - 40.0 * e, 42.0 * e), 12.0 * e, 0x22FFFFFF);
-                let (t, c) = if busqueda.is_empty() { ("Buscar apps", 0xFFA9ADB4) } else { (busqueda.as_str(), 0xFFFFFFFF) };
+                let (t, c) = if a.busqueda.is_empty() { ("Buscar apps, ajustes y archivos", 0xFFA9ADB4) } else { (a.busqueda.as_str(), 0xFFFFFFFF) };
                 let fin = l.texto(f, 17.0 * e, (36.0 * e, 45.0 * e), t, c);
-                let cursor = if busqueda.is_empty() { 34.0 * e } else { fin + 2.0 * e };
+                let cursor = if a.busqueda.is_empty() { 34.0 * e } else { fin + 2.0 * e };
                 l.caja((cursor, 29.0 * e, 1.5 * e, 21.0 * e), 0.0, 0xFF4DA3FF);
-                if lista.is_empty() {
-                    l.texto(f, 15.0 * e, (36.0 * e, 100.0 * e), "Ninguna app con ese nombre.", 0xFFA9ADB4);
+                // La lista va en su propio lienzo, para que lo que asoma a medias se corte en el borde.
+                let alto = FILAS as f32 * FILA * e;
+                let mut d = Lienzo::nuevo((w - 40.0 * e) as u32, alto as u32);
+                for (y, t) in &a.titulos {
+                    d.texto(f, 13.0 * e, (8.0 * e, y - a.baja + 18.0 * e), t, 0xFFA9ADB4);
                 }
-                for (n, &i) in lista.iter().enumerate().skip(fila * COLUMNAS).take(FILAS * COLUMNAS) {
-                    let (cx, cy, cw, ch) = self.celda(n - fila * COLUMNAS);
-                    if n == *elegida {
-                        l.caja((cx, cy, cw, ch), 12.0 * e, 0x2EFFFFFF);
+                for (n, s) in a.lista.iter().enumerate() {
+                    let (cx, cy, cw, ch) = (s.caja.0, s.caja.1 - a.baja, s.caja.2, s.caja.3);
+                    if cy + ch <= 0.0 || cy >= alto {
+                        continue;
                     }
-                    let tam = 60.0 * e;
-                    l.imagen(&icono(&todas[i]), cx + (cw - tam) / 2.0, cy + 10.0 * e, tam);
-                    let t = dibujo::que_quepa(f, 13.0 * e, &todas[i].nombre, cw - 8.0 * e);
-                    l.texto(f, 13.0 * e, (cx + (cw - dibujo::ancho(f, 13.0 * e, &t)) / 2.0, cy + 91.0 * e), &t, 0xFFF2F2F4);
+                    if n == a.elegida {
+                        d.caja((cx, cy, cw, ch), if ch > 50.0 * e { 12.0 } else { 10.0 } * e, 0x2EFFFFFF);
+                    }
+                    match &s.cosa {
+                        Cosa::App(i) => {
+                            let tam = 60.0 * e;
+                            if let Some(p) = icono(&a.todas[*i]) {
+                                d.imagen(&p, cx + (cw - tam) / 2.0, cy + 10.0 * e, tam);
+                            }
+                            let t = dibujo::que_quepa(f, 13.0 * e, &a.todas[*i].nombre, cw - 8.0 * e);
+                            d.texto(f, 13.0 * e, (cx + (cw - dibujo::ancho(f, 13.0 * e, &t)) / 2.0, cy + 91.0 * e), &t, 0xFFF2F2F4);
+                        }
+                        Cosa::Fila { texto, donde, dibujo, .. } => {
+                            let (ix, iy, tam) = (cx + 11.0 * e, cy + 7.0 * e, 22.0 * e);
+                            match dibujo {
+                                Dibujo::App(i) => {
+                                    if let Some(p) = icono(&a.todas[*i]) {
+                                        d.imagen(&p, ix, iy, tam);
+                                    }
+                                }
+                                Dibujo::Carpeta => d.carpeta(ix, iy, tam),
+                                Dibujo::Archivo => d.hoja(ix, iy, tam),
+                                Dibujo::Lupa => d.lupa(ix, iy, tam),
+                            }
+                            let base = cy + 23.0 * e;
+                            let donde = dibujo::que_quepa(f, 13.0 * e, donde, 200.0 * e);
+                            let suyo = dibujo::ancho(f, 13.0 * e, &donde);
+                            d.texto(f, 13.0 * e, (cx + cw - 12.0 * e - suyo, base), &donde, 0xFFA9ADB4);
+                            let t = dibujo::que_quepa(f, 14.0 * e, texto, cw - 72.0 * e - suyo);
+                            d.texto(f, 14.0 * e, (cx + 44.0 * e, base), &t, 0xFFF2F2F4);
+                        }
+                    }
                 }
-                let filas = lista.len().div_ceil(COLUMNAS);
-                if filas > FILAS {
-                    let alto = FILAS as f32 * 112.0 * e;
-                    let barra = alto * FILAS as f32 / filas as f32;
-                    l.caja((w - 9.0 * e, 76.0 * e + (alto - barra) * *fila as f32 / (filas - FILAS) as f32, 4.0 * e, barra), 2.0 * e, 0x50FFFFFF);
+                l.px.draw_pixmap((20.0 * e) as i32, (ARRIBA * e) as i32, d.px.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+                if a.alto > alto + 1.0 {
+                    let barra = alto * alto / a.alto;
+                    l.caja((w - 9.0 * e, ARRIBA * e + (alto - barra) * a.baja / (a.alto - alto), 4.0 * e, barra), 2.0 * e, 0x50FFFFFF);
                 }
             }
         }
         x.pintar(self.ventana, l, None)
-    }
-
-    fn celda(&self, n: usize) -> (f32, f32, f32, f32) {
-        let e = self.e;
-        let w = (self.caja.w as f32 - 40.0 * e) / COLUMNAS as f32;
-        (20.0 * e + (n % COLUMNAS) as f32 * w, (76.0 + (n / COLUMNAS) as f32 * 112.0) * e, w, 106.0 * e)
     }
 
     /// Lo que hay debajo del ratón.
@@ -184,10 +318,14 @@ impl Menu {
                     y >= arriba - a && y < arriba && !n.texto.is_empty()
                 })
             }
-            Contenido::Apps { lista, fila, .. } => (0..FILAS * COLUMNAS).map(|n| (n, self.celda(n))).find_map(|(n, (cx, cy, cw, ch))| {
-                let i = n + fila * COLUMNAS;
-                (x >= cx && x < cx + cw && y >= cy && y < cy + ch && i < lista.len()).then_some(i)
-            }),
+            Contenido::Apps(a) => {
+                let (x, y) = (x - 20.0 * self.e, y - ARRIBA * self.e);
+                if y < 0.0 || y >= FILAS as f32 * FILA * self.e {
+                    return None;
+                }
+                let y = y + a.baja;
+                a.lista.iter().position(|s| x >= s.caja.0 && x < s.caja.0 + s.caja.2 && y >= s.caja.1 && y < s.caja.1 + s.caja.3)
+            }
         }
     }
 
@@ -196,7 +334,7 @@ impl Menu {
         let donde = self.en(x, y);
         match &mut self.que {
             Contenido::Lista { elegida, .. } => std::mem::replace(elegida, donde) != donde,
-            Contenido::Apps { elegida, .. } => donde.is_some_and(|d| std::mem::replace(elegida, d) != d),
+            Contenido::Apps(a) => donde.is_some_and(|d| std::mem::replace(&mut a.elegida, d) != d),
         }
     }
 
@@ -206,15 +344,16 @@ impl Menu {
         }
         let donde = self.en(x, y);
         match (&mut self.que, boton) {
-            (Contenido::Apps { lista, fila, .. }, 4 | 5) => {
-                let max = lista.len().div_ceil(COLUMNAS).saturating_sub(FILAS);
-                *fila = if boton == 4 { fila.saturating_sub(1) } else { (*fila + 1).min(max) };
+            (Contenido::Apps(a), 4 | 5) => {
+                let paso = if a.busqueda.is_empty() { FILA } else { LINEA * 2.0 } * self.e;
+                a.bajar(if boton == 4 { a.baja - paso } else { a.baja + paso }, self.e);
                 Paso::Sigue
             }
-            (Contenido::Apps { todas, lista, .. }, 1 | 3) => match donde.map(|d| todas[lista[d]].id.clone()) {
-                Some(id) if boton == 1 => Paso::Hacer(Accion::Abrir(id)),
-                Some(id) => Paso::Opciones(id, x),
-                None => Paso::Sigue,
+            (Contenido::Apps(a), 1) => donde.map_or(Paso::Sigue, |d| Paso::Hacer(a.accion(d))),
+            (Contenido::Apps(a), 3) => match donde.map(|d| &a.lista[d].cosa) {
+                Some(Cosa::App(i)) => Paso::Opciones(a.todas[*i].id.clone(), x),
+                Some(Cosa::Fila { archivo: Some(p), .. }) => Paso::Archivo(p.clone(), x),
+                _ => Paso::Sigue,
             },
             (Contenido::Lista { lineas, .. }, 1) => donde.map_or(Paso::Sigue, |d| hacer(&lineas[d].accion)),
             _ => Paso::Sigue,
@@ -247,21 +386,19 @@ impl Menu {
                     }
                 }
             }
-            Contenido::Apps { busqueda, todas, lista, elegida, fila } => {
+            Contenido::Apps(a) => {
                 if INTRO.contains(&k) {
-                    return lista.get(*elegida).map_or(Paso::Sigue, |&i| Paso::Hacer(Accion::Abrir(todas[i].id.clone())));
+                    return if a.lista.is_empty() { Paso::Sigue } else { Paso::Hacer(a.accion(a.elegida)) };
                 }
-                let ultima = lista.len().saturating_sub(1);
                 match k {
-                    IZQ => *elegida = elegida.saturating_sub(1),
-                    DER => *elegida = (*elegida + 1).min(ultima),
-                    ARR => *elegida = elegida.checked_sub(COLUMNAS).unwrap_or(*elegida),
-                    ABA => *elegida = (*elegida + COLUMNAS).min(ultima),
+                    IZQ => a.elegida = a.elegida.saturating_sub(1),
+                    DER => a.elegida = (a.elegida + 1).min(a.lista.len().saturating_sub(1)),
+                    ARR | ABA => a.elegida = a.vecina(k == ABA),
                     _ => {
                         if k == 0xff08 {
-                            busqueda.pop();
+                            a.busqueda.pop();
                         } else if let Some(c) = letra(k) {
-                            busqueda.push(c);
+                            a.busqueda.push(c);
                         } else {
                             return Paso::Sigue;
                         }
@@ -269,8 +406,7 @@ impl Menu {
                         return Paso::Sigue;
                     }
                 }
-                let suya = *elegida / COLUMNAS;
-                *fila = (*fila).clamp((suya + 1).saturating_sub(FILAS), suya);
+                a.seguir(self.e);
             }
         }
         Paso::Sigue
@@ -301,7 +437,7 @@ mod pruebas {
 
     fn menu(n: usize) -> Menu {
         let todas = (0..n).map(|i| App { id: format!("a{i}"), nombre: format!("App {i}"), visible: true, ..Default::default() }).collect();
-        let que = Contenido::Apps { busqueda: String::new(), todas, lista: vec![], elegida: 0, fila: 0 };
+        let que = Contenido::Apps(Apps::nueva(todas));
         let mut m = Menu { ventana: 0, caja: Caja { x: 0, y: 0, w: 680, h: 540 }, que, e: 1.0 };
         m.filtrar();
         m
@@ -324,19 +460,21 @@ mod pruebas {
         for _ in 0..10 {
             m.tecla(0xff54);
         }
-        let Contenido::Apps { elegida, fila, .. } = &m.que else { panic!() };
-        assert_eq!((*elegida, *fila), (39, 3));
+        let Contenido::Apps(a) = &m.que else { panic!() };
+        assert_eq!((a.elegida, a.baja), (36, 3.0 * FILA));
         // Y la primera celda visible es la de esa fila.
         assert!(matches!(m.pulsar(1, 30, 90), Paso::Hacer(Accion::Abrir(id)) if id == "a18"));
     }
 
     #[test]
     fn sin_resultados_no_falla() {
-        let mut m = menu(3);
-        m.tecla('z' as u32);
+        let mut m = menu(0);
         for k in [0xff51, 0xff52, 0xff53, 0xff54, 0xff0d] {
             assert!(matches!(m.tecla(k), Paso::Sigue));
         }
+        // Con algo escrito siempre queda buscarlo en internet.
+        m.tecla('z' as u32);
+        assert!(matches!(m.tecla(0xff0d), Paso::Hacer(Accion::Lanzar(o)) if o[1].ends_with("q=z")));
         assert!(matches!(m.pulsar(1, 900, 10), Paso::Cerrar));
     }
 }

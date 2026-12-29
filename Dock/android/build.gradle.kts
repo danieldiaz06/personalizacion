@@ -35,6 +35,6 @@ android {
         }
     }
     lint {
-        disable += setOf("SetTextI18n", "HardcodedText")
+        disable += setOf("SetTextI18n", "HardcodedText", "ScopedStorage")
     }
 }

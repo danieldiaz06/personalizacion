@@ -97,6 +97,32 @@ impl Lienzo {
         x
     }
 
+    // Los símbolos de los resultados que no tienen icono propio.
+
+    pub fn carpeta(&mut self, x: f32, y: f32, n: f32) {
+        self.caja((x + n * 0.06, y + n * 0.14, n * 0.42, n * 0.3), n * 0.08, 0xFFD9A52E);
+        self.caja((x + n * 0.06, y + n * 0.25, n * 0.88, n * 0.61), n * 0.09, 0xFFF6C544);
+    }
+
+    pub fn hoja(&mut self, x: f32, y: f32, n: f32) {
+        self.caja((x + n * 0.17, y + n * 0.06, n * 0.66, n * 0.88), n * 0.1, 0xFFE6E7EA);
+        for i in 0..4 {
+            self.caja((x + n * 0.3, y + n * (0.26 + 0.15 * i as f32), n * if i == 3 { 0.24 } else { 0.4 }, n * 0.06), 0.0, 0xFF8A8D94);
+        }
+    }
+
+    pub fn lupa(&mut self, x: f32, y: f32, n: f32) {
+        if let Some(p) = PathBuilder::from_circle(x + n * 0.43, y + n * 0.43, n * 0.27) {
+            self.borde(&p, 0xFFA9ADB4, n * 0.08);
+        }
+        let mut p = PathBuilder::new();
+        p.move_to(x + n * 0.63, y + n * 0.63);
+        p.line_to(x + n * 0.85, y + n * 0.85);
+        if let Some(p) = p.finish() {
+            self.borde(&p, 0xFFA9ADB4, n * 0.08);
+        }
+    }
+
     /// De RGBA (tiny-skia) a BGRA (X11).
     pub fn bgra(self) -> Vec<u8> {
         let mut v = self.px.take();

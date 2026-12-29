@@ -1,5 +1,6 @@
 package com.misapps.dock
 
+import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -32,9 +33,9 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -48,7 +49,9 @@ class MainActivity : Activity() {
     private lateinit var dock: LinearLayout
     private lateinit var menu: LinearLayout
     private lateinit var buscador: EditText
-    private lateinit var rejilla: Rejilla
+    private lateinit var lista: Lista
+    private lateinit var cuadro: ListView
+    private lateinit var buscar: Buscar
     private lateinit var aviso: TextView
 
     private fun dp(n: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, n.toFloat(), resources.displayMetrics).toInt()
@@ -75,6 +78,7 @@ class MainActivity : Activity() {
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
         apps = Apps(this).apply { leer() }
+        buscar = Buscar(this, apps)
         apps.sistema.registerCallback(cambios)
 
         dock = LinearLayout(this).apply {
@@ -116,7 +120,7 @@ class MainActivity : Activity() {
 
     private fun montarMenu() {
         buscador = EditText(this).apply {
-            hint = "Buscar apps"
+            hint = "Buscar apps, ajustes y archivos"
             textSize = 17f
             setTextColor(Color.WHITE)
             setHintTextColor(0xFFA9ADB4.toInt())
@@ -127,35 +131,26 @@ class MainActivity : Activity() {
             inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             // Intro abre la primera.
             setOnEditorActionListener { _, _, _ ->
-                rejilla.lista.firstOrNull()?.let { abrir(it, this) }
+                lista.primera?.invoke(this)
                 true
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable) = rejilla.poner(apps.buscar(s.toString()))
+                override fun afterTextChanged(s: Editable) = rellenar(true)
             })
         }
-        rejilla = Rejilla()
-        val vacio = TextView(this).apply {
-            text = "Ninguna app con ese nombre."
-            textSize = 15f
-            setTextColor(0xFFA9ADB4.toInt())
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(32), 0, 0)
-        }
-        val cuadro = GridView(this).apply {
-            numColumns = GridView.AUTO_FIT
-            columnWidth = dp(84)
-            stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            verticalSpacing = dp(8)
+        lista = Lista()
+        cuadro = ListView(this).apply {
+            divider = null
             isVerticalScrollBarEnabled = false
             clipToPadding = false
             setPadding(0, dp(12), 0, dp(12))
-            adapter = rejilla
-            emptyView = vacio
-            setOnItemClickListener { _, v, i, _ -> abrir(rejilla.lista[i], v) }
-            setOnItemLongClickListener { _, v, i, _ -> opciones(rejilla.lista[i], v); true }
+            selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            itemsCanFocus = true
+            adapter = lista
+            // Al girar el móvil caben más o menos apps en cada fila.
+            addOnLayoutChangeListener { _, i, _, d, _, ai, _, ad, _ -> if (d - i != ad - ai) post { rellenar(false) } }
         }
         menu = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -164,41 +159,163 @@ class MainActivity : Activity() {
             isClickable = true
             visibility = View.GONE
             addView(buscador, LinearLayout.LayoutParams(MATCH_PARENT, dp(50)))
-            addView(FrameLayout(context).apply { addView(cuadro); addView(vacio) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(cuadro, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
     }
 
-    private inner class Rejilla : BaseAdapter() {
-        var lista: List<App> = emptyList()
-            private set
+    /** Lo que sale en el menú: títulos, filas de apps y resultados de una línea. */
+    private sealed interface Fila {
+        class Titulo(val texto: String) : Fila
+        class Varias(val apps: List<App>) : Fila
+        class Linea(val texto: String, val donde: String, val icono: Bitmap?, val abrir: (View) -> Unit) : Fila
+    }
 
-        fun poner(l: List<App>) {
-            lista = l
+    private fun rellenar(arriba: Boolean) {
+        val columnas = ((if (cuadro.width > 0) cuadro.width else resources.displayMetrics.widthPixels - dp(48)) / dp(84)).coerceAtLeast(1)
+        val t = buscador.text.toString().trim()
+        val f = ArrayList<Fila>()
+        fun apps(l: List<App>) = l.chunked(columnas).mapTo(f) { Fila.Varias(it) }
+        if (t.isEmpty()) {
+            apps(apps.todas)
+        } else {
+            val r = buscar.buscar(t, columnas)
+            val lado = dp(28)
+            fun seccion(titulo: String, l: List<Fila.Linea>) {
+                if (l.isNotEmpty()) f += Fila.Titulo(titulo)
+                f += l
+            }
+            fun ajustes() = seccion("Ajustes", r.ajustes.map { a ->
+                Fila.Linea(a.texto, "", apps.todas.find { it.sitio.packageName == a.paquete }?.icono(dp(56))) { ir(a.intento) }
+            })
+            if (r.ajustesAntes) ajustes()
+            if (r.apps.isNotEmpty()) f += Fila.Titulo("Apps")
+            apps(r.apps)
+            seccion("En tus apps", r.atajos.map { a -> Fila.Linea(a.texto, a.app.nombre, a.app.icono(dp(56))) { abrirAtajo(a, it) } })
+            if (!r.ajustesAntes) ajustes()
+            seccion("Archivos", r.archivos.map { a -> Fila.Linea(a.texto, a.carpeta, Iconos.hoja(lado)) { abrirArchivo(a) } })
+            if (!buscar.puedeArchivos() && !apps.archivosOfrecidos) seccion("Archivos", listOf(Fila.Linea("Buscar también en mis archivos", "Pide permiso", Iconos.hoja(lado)) { pedirArchivos() }))
+            seccion("Internet", listOf(Fila.Linea("Buscar «$t» en Google", "", Iconos.lupa(lado)) { ir(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(t)))) }))
+        }
+        lista.poner(f, columnas)
+        if (arriba) cuadro.setSelection(0)
+    }
+
+    private inner class Lista : BaseAdapter() {
+        private var filas: List<Fila> = emptyList()
+        private var columnas = 1
+
+        /** Lo que abre Intro. */
+        val primera: ((View) -> Unit)?
+            get() = filas.firstNotNullOfOrNull { f ->
+                when (f) {
+                    is Fila.Titulo -> null
+                    is Fila.Varias -> { v: View -> abrir(f.apps[0], v) }
+                    is Fila.Linea -> f.abrir
+                }
+            }
+
+        fun poner(f: List<Fila>, c: Int) {
+            filas = f
+            columnas = c
             notifyDataSetChanged()
         }
 
-        override fun getCount() = lista.size
-        override fun getItem(i: Int) = lista[i]
+        override fun getCount() = filas.size
+        override fun getItem(i: Int) = filas[i]
         override fun getItemId(i: Int) = i.toLong()
+        override fun getViewTypeCount() = 3
+        override fun getItemViewType(i: Int) = when (filas[i]) {
+            is Fila.Titulo -> 0
+            is Fila.Varias -> 1
+            is Fila.Linea -> 2
+        }
+        override fun areAllItemsEnabled() = false
+        override fun isEnabled(i: Int) = false
 
-        override fun getView(i: Int, antes: View?, padre: ViewGroup): View {
-            val v = antes as? LinearLayout ?: LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                addView(ImageView(context), LinearLayout.LayoutParams(dp(56), dp(56)))
-                addView(TextView(context).apply {
-                    textSize = 13f
-                    setTextColor(0xFFF2F2F4.toInt())
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(6), 0, 0)
-                })
+        override fun getView(i: Int, antes: View?, padre: ViewGroup): View = when (val f = filas[i]) {
+            is Fila.Titulo -> (antes as? TextView ?: rotulo(13f, 0xFFA9ADB4.toInt()).apply { setPadding(dp(8), dp(12), dp(8), dp(6)) }).apply { text = f.texto }
+            is Fila.Varias -> varias(f, antes as? LinearLayout)
+            is Fila.Linea -> linea(f, antes as? LinearLayout)
+        }
+
+        private fun rotulo(tam: Float, color: Int) = TextView(this@MainActivity).apply {
+            textSize = tam
+            setTextColor(color)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+
+        private fun pulsable(v: View) = v.apply {
+            isFocusable = true
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, placa(Color.WHITE, 14, false))
+        }
+
+        private fun varias(f: Fila.Varias, antes: LinearLayout?): View {
+            val v = antes?.takeIf { it.childCount == columnas } ?: LinearLayout(this@MainActivity).apply {
+                repeat(columnas) {
+                    addView(pulsable(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(dp(4), dp(8), dp(4), dp(8))
+                        addView(ImageView(context), LinearLayout.LayoutParams(dp(56), dp(56)))
+                        addView(rotulo(13f, 0xFFF2F2F4.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+                    }), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { bottomMargin = dp(8) })
+                }
             }
-            (v.getChildAt(0) as ImageView).setImageBitmap(lista[i].icono(dp(56)))
-            (v.getChildAt(1) as TextView).text = lista[i].nombre
+            for (n in 0 until columnas) {
+                val celda = v.getChildAt(n) as LinearLayout
+                val a = f.apps.getOrNull(n)
+                celda.visibility = if (a == null) View.INVISIBLE else View.VISIBLE
+                if (a == null) continue
+                (celda.getChildAt(0) as ImageView).setImageBitmap(a.icono(dp(56)))
+                (celda.getChildAt(1) as TextView).text = a.nombre
+                celda.setOnClickListener { abrir(a, it) }
+                celda.setOnLongClickListener { opciones(a, it); true }
+            }
             return v
+        }
+
+        private fun linea(f: Fila.Linea, antes: LinearLayout?): View {
+            val v = antes ?: LinearLayout(this@MainActivity).apply {
+                addView(pulsable(LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(50)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    addView(ImageView(context), LinearLayout.LayoutParams(dp(28), dp(28)))
+                    addView(rotulo(15f, 0xFFF2F2F4.toInt()).apply { setPadding(dp(12), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                    addView(rotulo(13f, 0xFFA9ADB4.toInt()).apply { maxWidth = dp(120) })
+                }), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+            val c = v.getChildAt(0) as LinearLayout
+            (c.getChildAt(0) as ImageView).setImageBitmap(f.icono)
+            (c.getChildAt(1) as TextView).text = f.texto
+            (c.getChildAt(2) as TextView).text = f.donde
+            c.setOnClickListener { f.abrir(it) }
+            return v
+        }
+    }
+
+    private fun abrirAtajo(a: Cosa.Atajo, v: View) = try {
+        apps.sistema.startShortcut(a.info, null, android.app.ActivityOptions.makeScaleUpAnimation(v, 0, 0, v.width, v.height).toBundle())
+    } catch (_: Exception) {
+        avisar("No se ha podido abrir «${a.texto}».")
+    }
+
+    private fun abrirArchivo(a: Cosa.Archivo) = try {
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(a.uri, a.tipo).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        avisar("No hay ninguna app que abra «${a.texto}».")
+    } catch (_: SecurityException) {
+        avisar("No se ha podido abrir «${a.texto}».")
+    }
+
+    /** Buscar por el nombre de los archivos es opcional: sin el permiso, lo demás funciona igual. */
+    private fun pedirArchivos() {
+        apps.archivosOfrecidos = true
+        if (Build.VERSION.SDK_INT >= 30) {
+            ir(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 2)
         }
     }
 
@@ -221,7 +338,7 @@ class MainActivity : Activity() {
         }
         poner(Iconos.menu(lado), "Apps", { abrirMenu() }, { ajustes(it) })
         for (a in fijas) poner(a.icono(lado), a.nombre, { abrir(a, it) }, { opciones(a, it) })
-        rejilla.poner(apps.buscar(buscador.text.toString()))
+        rellenar(false)
     }
 
     private fun rebotar(v: View) {
@@ -268,6 +385,7 @@ class MainActivity : Activity() {
     private fun ajustes(v: View) = PopupMenu(this, v, Gravity.CENTER).apply {
         getMenu().add("Cambiar el fondo").setOnMenuItemClickListener { ir(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Fondo de pantalla")); true }
         getMenu().add("Elegir la pantalla de inicio").setOnMenuItemClickListener { ir(Intent(Settings.ACTION_HOME_SETTINGS)); true }
+        if (!buscar.puedeArchivos()) getMenu().add("Buscar en mis archivos").setOnMenuItemClickListener { pedirArchivos(); true }
         getMenu().add("Ajustes del móvil").setOnMenuItemClickListener { ir(Intent(Settings.ACTION_SETTINGS)); true }
     }.show()
 
@@ -275,6 +393,8 @@ class MainActivity : Activity() {
         startActivity(i)
     } catch (_: ActivityNotFoundException) {
         avisar("Este móvil no tiene esa pantalla.")
+    } catch (_: SecurityException) {
+        avisar("Este móvil no deja abrir esa pantalla.")
     }
 
     private inner class Gestos : GestureDetector.SimpleOnGestureListener() {
@@ -288,6 +408,8 @@ class MainActivity : Activity() {
 
     private fun abrirMenu() {
         buscador.setText("")
+        // Los accesos directos y los archivos cambian: se vuelven a leer mientras se escribe.
+        buscar.leer { if (menu.visibility == View.VISIBLE && buscador.text.isNotBlank()) rellenar(false) }
         menu.visibility = View.VISIBLE
         menu.alpha = 0f
         menu.translationY = dp(40).toFloat()
