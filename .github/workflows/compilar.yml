@@ -33,6 +33,7 @@ jobs:
         run: ./build.ps1
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: descarga-windows
           path: dist/*Setup.exe
           if-no-files-found: error
@@ -66,11 +67,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: capturas-linux-${{ matrix.app }}
           path: capturas
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: descarga-linux-${{ matrix.app }}
           path: ${{ matrix.app }}-x86_64
           if-no-files-found: error
@@ -121,11 +124,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: capturas-android-dock
           path: capturas
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: descarga-android-dock
           path: Dock.apk
           if-no-files-found: error
@@ -176,11 +181,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 1
           name: capturas-android-reloj
           path: capturas
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: descarga-android-reloj
           path: Reloj.apk
           if-no-files-found: error
