@@ -76,6 +76,7 @@ namespace MacWin
           <ControlTemplate.Triggers>
             <Trigger Property='IsHighlighted' Value='True'>
               <Setter TargetName='Bd' Property='Background' Value='{StaticResource MenuHover}'/>
+              <Setter Property='Foreground' Value='White'/>
               <Setter TargetName='Gesture' Property='Foreground' Value='White'/>
             </Trigger>
             <Trigger Property='IsChecked' Value='True'>

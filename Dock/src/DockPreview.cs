@@ -64,10 +64,9 @@ namespace MacWin.Dock
             Content = strip;
             hwnd = new WindowInteropHelper(this).EnsureHandle();
             Native.AddExStyle(hwnd, Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW);
-            // Windows 11: rounded corners and a dark frame
-            int round = 2, dark = 1;
+            // Windows 11: rounded corners
+            int round = 2;
             Native.DwmSetWindowAttribute(hwnd, 33, ref round, 4);
-            Native.DwmSetWindowAttribute(hwnd, 20, ref dark, 4);
             LayoutUpdated += (s, e) => PlaceThumbs();
             SizeChanged += (s, e) => Place();
         }
@@ -76,6 +75,9 @@ namespace MacWin.Dock
         public void ShowFor(DockItem item, double x, double bottom)
         {
             anchorX = x; anchorBottom = bottom;
+            // its frame, dark or light too
+            int dark = ThemeMode.Light ? 0 : 1;
+            Native.DwmSetWindowAttribute(hwnd, 20, ref dark, 4);
             Update(item, true);
             if (!IsVisible) Show();
             Place();
@@ -125,13 +127,13 @@ namespace MacWin.Dock
             if (t.Thumb == IntPtr.Zero && item.Icon != null)
                 pic.Child = new Image { Source = item.Icon, Width = 48, Height = 48, Opacity = 0.9 };
 
-            var title = new TextBlock { Text = string.IsNullOrWhiteSpace(w.Title) ? item.Name : w.Title, Foreground = Brushes.White, FontSize = 12,
+            var title = new TextBlock { Text = string.IsNullOrWhiteSpace(w.Title) ? item.Name : w.Title, Foreground = Theme.Br("#FFFFFF"), FontSize = 12,
                                         TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
             var icon = new Image { Source = item.Icon, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
-            var close = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Opacity = 0, Cursor = Cursors.Hand,
-                                     Child = new TextBlock { Text = "✕", Foreground = Brushes.White, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-            close.MouseEnter += (s, e) => close.Background = Theme.Br("#C42B1C");
-            close.MouseLeave += (s, e) => close.Background = Brushes.Transparent;
+            var cross = new TextBlock { Text = "✕", Foreground = Theme.Br("#FFFFFF"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var close = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Opacity = 0, Cursor = Cursors.Hand, Child = cross };
+            close.MouseEnter += (s, e) => { close.Background = Theme.Br("#C42B1C"); cross.Foreground = Brushes.White; };
+            close.MouseLeave += (s, e) => { close.Background = Brushes.Transparent; cross.Foreground = Theme.Br("#FFFFFF"); };
             close.MouseLeftButtonUp += (s, e) => { DockApps.Close(w); e.Handled = true; };
             close.MouseLeftButtonDown += (s, e) => e.Handled = true;
 

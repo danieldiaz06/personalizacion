@@ -9,7 +9,10 @@ namespace MacWin
     public static class Theme
     {
         public static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(hex);
-        public static SolidColorBrush Br(string hex) { var b = new SolidColorBrush(Col(hex)); b.Freeze(); return b; }
+        /// <summary>A colour of the dark design. In an app that follows Windows, its light version when Windows is light.</summary>
+        public static SolidColorBrush Br(string hex) => ThemeMode.Brush(hex);
+        /// <summary>The same colour in both modes (drawings that are frozen, like the icons).</summary>
+        public static SolidColorBrush Fixed(string hex) { var b = new SolidColorBrush(Col(hex)); b.Freeze(); return b; }
 
         public static readonly SolidColorBrush Text = Br("#EDEDED");
         public static readonly SolidColorBrush TextDim = Br("#9A9AA0");
@@ -66,7 +69,7 @@ namespace MacWin
         {
             get
             {
-                if (styles == null) styles = (ResourceDictionary)XamlReader.Parse(StylesXaml.Xaml);
+                if (styles == null) styles = (ResourceDictionary)XamlReader.Parse(ThemeMode.Xaml(StylesXaml.Xaml));
                 return styles;
             }
         }
@@ -74,6 +77,12 @@ namespace MacWin
         public static void Install(Application app)
         {
             app.Resources.MergedDictionaries.Add(Styles);
+            ThemeMode.Changed += () =>
+            {
+                int at = app.Resources.MergedDictionaries.IndexOf(styles);
+                styles = null;
+                app.Resources.MergedDictionaries[at] = Styles;
+            };
         }
     }
 }

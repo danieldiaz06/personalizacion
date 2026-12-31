@@ -235,7 +235,7 @@ namespace MacWin.Dock
             return b;
         }
 
-        static Brush TileEdge(string tile) => tile == "oscuro" ? Theme.Br("#38FFFFFF") : Theme.Br("#1F000000");
+        static Brush TileEdge(string tile) => tile == "oscuro" ? Theme.Fixed("#38FFFFFF") : Theme.Fixed("#1F000000");
 
         static Color Mix(Color a, Color b, double f) =>
             Color.FromRgb((byte)(a.R + (b.R - a.R) * f), (byte)(a.G + (b.G - a.G) * f), (byte)(a.B + (b.B - a.B) * f));
@@ -291,8 +291,8 @@ namespace MacWin.Dock
             g.Children.Add(new GeometryDrawing(TileBrush(tile == "claro" ? "claro" : "oscuro", Colors.Gray), new Pen(TileEdge(tile), 1), Squircle));
             var ft = new FormattedText(ch, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                                        new Typeface(Theme.UiFontDisplay, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 46,
-                                       tile == "claro" ? Theme.Br("#3A3A3C") : Brushes.White, 1.0);
-            g.Children.Add(new GeometryDrawing(tile == "claro" ? Theme.Br("#3A3A3C") : Brushes.White, null, ft.BuildGeometry(new Point(50 - ft.Width / 2, 50 - ft.Height / 2))));
+                                       tile == "claro" ? Theme.Fixed("#3A3A3C") : Brushes.White, 1.0);
+            g.Children.Add(new GeometryDrawing(tile == "claro" ? Theme.Fixed("#3A3A3C") : Brushes.White, null, ft.BuildGeometry(new Point(50 - ft.Width / 2, 50 - ft.Height / 2))));
             var img = new DrawingImage(g);
             img.Freeze();
             return img;
@@ -308,7 +308,7 @@ namespace MacWin.Dock
             string dot = light ? "#6E6E73" : "#D8D8DC", middle = light ? "#3A3A3C" : "#FFFFFF";
             for (int y = 0; y < 3; y++)
                 for (int x = 0; x < 3; x++)
-                    g.Children.Add(new GeometryDrawing(Theme.Br(x == 1 && y == 1 ? middle : dot), null, new RectangleGeometry(new Rect(26 + x * 17, 26 + y * 17, 12, 12), 3.5, 3.5)));
+                    g.Children.Add(new GeometryDrawing(Theme.Fixed(x == 1 && y == 1 ? middle : dot), null, new RectangleGeometry(new Rect(26 + x * 17, 26 + y * 17, 12, 12), 3.5, 3.5)));
             var img = new DrawingImage(g);
             img.Freeze();
             return img;

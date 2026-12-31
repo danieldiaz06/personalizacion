@@ -23,7 +23,6 @@ namespace MacWin.Dock
             s = settings;
             this.dock = dock;
             Theme.ApplyWindowDefaults(this);
-            Resources.MergedDictionaries.Add(Theme.Styles);
             Title = "Ajustes del Dock";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -124,12 +123,16 @@ namespace MacWin.Dock
 
             // ---- buttons
             var buttons = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
-            var quit = new Button { Content = "Salir del Dock", Style = (Style)Theme.Styles["Secondary"], Padding = new Thickness(14, 6, 14, 6) };
+            var quit = new Button { Content = "Salir del Dock",Padding = new Thickness(14, 6, 14, 6) };
             quit.Click += (o, e) => Application.Current.Shutdown();
-            var reset = new Button { Content = "Restablecer", Style = (Style)Theme.Styles["Secondary"], Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
+            var reset = new Button { Content = "Restablecer",Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
             reset.Click += (o, e) => Reset();
-            var done = new Button { Content = "Listo", Style = (Style)Theme.Styles["Primary"], Padding = new Thickness(22, 6, 22, 6), IsDefault = true };
+            var done = new Button { Content = "Listo",Padding = new Thickness(22, 6, 22, 6), IsDefault = true };
             done.Click += (o, e) => Close();
+            // by reference: they change with Windows' mode while the window is open
+            quit.SetResourceReference(StyleProperty, "Secondary");
+            reset.SetResourceReference(StyleProperty, "Secondary");
+            done.SetResourceReference(StyleProperty, "Primary");
             DockPanel.SetDock(done, System.Windows.Controls.Dock.Right);
             buttons.Children.Add(quit);
             buttons.Children.Add(reset);
@@ -271,7 +274,7 @@ namespace MacWin.Dock
                 foreach (var (b, v) in parts)
                 {
                     b.Background = v == cur ? Theme.Br("#636366") : Brushes.Transparent;
-                    ((TextBlock)b.Child).Foreground = v == cur ? Brushes.White : Theme.TextDim;
+                    ((TextBlock)b.Child).Foreground = v == cur ? Theme.Br("#FFFFFF") : Theme.TextDim;
                 }
                 bool on = enabled == null || enabled();
                 box.IsEnabled = on;

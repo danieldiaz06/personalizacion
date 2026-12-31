@@ -121,7 +121,7 @@ namespace MacWin
             Height = 22;
             Background = Brushes.Transparent;
             var track = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Theme.Br("#4A4A4E"), VerticalAlignment = VerticalAlignment.Center };
-            fill = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Brushes.White, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            fill = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Theme.Br("#FFFFFF"), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             knob = new Ellipse { Width = 18, Height = 18, Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.4 } };
             Children.Add(track); Children.Add(fill); Children.Add(knob);

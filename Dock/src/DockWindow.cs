@@ -54,11 +54,8 @@ namespace MacWin.Dock
         }
 
         double WinH => Math.Ceiling(Base * (settings.MagnifyScale + 1.1) + 70);   // room above for magnified icons and the name
-        static readonly Brush White = Brushes.White;
-        static readonly Brush Dim = Theme.Br("#8E8E93");
-        // translucent: the desktop shows through, like macOS; opaque: a solid dark plate
-        static readonly Brush PlateGlass = Frozen(new LinearGradientBrush(Theme.Col("#A62A2A2E"), Theme.Col("#B3161618"), 90));
-        static Brush Frozen(Brush b) { b.Freeze(); return b; }
+        // translucent: the desktop shows through, like macOS; opaque: a solid plate
+        static readonly Brush PlateGlass = ThemeMode.Gradient("#A62A2A2E", "#B3161618", "#B8FAFAFC", "#C4EDEDF2");
         static readonly Brush PlateSolid = Theme.Br("#FF1C1C1E");
         static readonly Brush BorderGlass = Theme.Br("#38FFFFFF");
         static readonly Brush BorderSolid = Theme.Br("#3A3A3C");
@@ -74,7 +71,7 @@ namespace MacWin.Dock
         readonly TranslateTransform slide = new TranslateTransform();
         readonly Canvas overlay = new Canvas { IsHitTestVisible = false };
         readonly Border tip = new Border { Background = Theme.Br("#F2000000"), BorderBrush = Theme.Br("#26FFFFFF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4, 10, 5), Opacity = 0 };
-        readonly TextBlock tipText = new TextBlock { FontSize = 12, Foreground = Brushes.White };
+        readonly TextBlock tipText = new TextBlock { FontSize = 12, Foreground = Theme.Br("#FFFFFF") };
 
         class Cell
         {
@@ -873,7 +870,9 @@ namespace MacWin.Dock
 
         IntPtr WndProc(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
-            if (appBar && msg == appBarMsg && (uint)w == Native.ABN_POSCHANGED) PlaceAppBar();
+            const int WM_SETTINGCHANGE = 0x1A;
+            if (msg == WM_SETTINGCHANGE) ThemeMode.Refresh();   // Windows went light or dark
+            else if (appBar && msg == appBarMsg && (uint)w == Native.ABN_POSCHANGED) PlaceAppBar();
             else if (msg == TaskbarCreated && !DockApp.ShotMode)
             {
                 // Explorer restarted: its taskbar is back and our reserved space is gone

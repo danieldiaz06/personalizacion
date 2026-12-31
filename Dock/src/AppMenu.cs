@@ -26,10 +26,9 @@ namespace MacWin.Dock
         const int Columns = 7;
         const double CellW = 88, CellH = 100, IconSide = 46, CardW = Columns * CellW + 36, CardH = 580, Shadow = 24, Lift = 10;
 
-        static readonly Brush PlateGlass = Frozen(new LinearGradientBrush(Theme.Col("#F02A2A2E"), Theme.Col("#F5161618"), 90));
+        static readonly Brush PlateGlass = ThemeMode.Gradient("#F02A2A2E", "#F5161618", "#F5FAFAFC", "#F8F0F0F3");
         static readonly Brush PlateSolid = Theme.Br("#FF1C1C1E");
         static readonly Brush Selected = Theme.Br("#2EFFFFFF");
-        static Brush Frozen(Brush b) { b.Freeze(); return b; }
 
         class App
         {

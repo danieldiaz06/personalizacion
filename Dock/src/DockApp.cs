@@ -41,6 +41,8 @@ namespace MacWin.Dock
                 if (!first) return 0;   // already running
             }
 
+            // light or dark like Windows; --light / --dark: one of them, in the picture
+            ThemeMode.Follow(!ShotMode ? (bool?)null : Array.IndexOf(args, "--light") >= 0 ? true : Array.IndexOf(args, "--dark") >= 0 ? false : (bool?)null);
             var app = new DockApp { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             Theme.Install(app);
             DockWindow dock = null;

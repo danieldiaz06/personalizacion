@@ -35,7 +35,8 @@ namespace MacWin.Dock
         const double OpenChrome = 24;
         static readonly CultureInfo es = new CultureInfo("es-ES");
 
-        static readonly Brush White = Brushes.White;
+        // the main text: white on the dark plate, almost black on the light one
+        static readonly Brush White = Theme.Br("#FFFFFF");
         static readonly Brush Dim = Theme.Br("#8E8E93");
         static readonly Brush Faint = Theme.Br("#5A5A5E");
         static readonly Brush HoverBg = Theme.Br("#1FFFFFFF");
@@ -54,11 +55,10 @@ namespace MacWin.Dock
 
         static readonly Brush Accent = Theme.Br("#0A84FF"), TileOff = Theme.Br("#2EFFFFFF");
         // the same plate as the Dock: translucent with a fine light edge, or solid
-        static readonly Brush PlateGlass = Frozen(new LinearGradientBrush(Theme.Col("#E62A2A2E"), Theme.Col("#F0161618"), 90));
+        static readonly Brush PlateGlass = ThemeMode.Gradient("#E62A2A2E", "#F0161618", "#F0FAFAFC", "#F5F0F0F3");
         static readonly Brush PlateSolid = Theme.Br("#FF1C1C1E");
         static readonly Brush BorderGlass = Theme.Br("#38FFFFFF");
         static readonly Brush BorderSolid = Theme.Br("#3A3A3C");
-        static Brush Frozen(Brush b) { b.Freeze(); return b; }
 
         readonly PanelSettings settings = PanelSettings.Load();
         readonly MediaService media;
@@ -426,7 +426,7 @@ namespace MacWin.Dock
                 var art = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), Background = media.Art != null ? (Brush)new ImageBrush(media.Art) { Stretch = Stretch.UniformToFill } : Theme.Br("#2EFFFFFF"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
                 if (media.Art == null) art.Child = new TextBlock { Text = IcMusic, FontFamily = Theme.IconFont, FontSize = 10, Foreground = Dim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 var eq = new StackPanel { Orientation = Orientation.Horizontal, Height = 14, VerticalAlignment = VerticalAlignment.Center };
-                var c = new SolidColorBrush(media.ArtColor); c.Freeze();
+                var c = new SolidColorBrush(ThemeMode.Readable(media.ArtColor)); c.Freeze();
                 for (int i = 0; i < 3; i++)
                 {
                     var r = new Shapes.Rectangle { Width = 2.4, Height = 13, RadiusX = 1.2, RadiusY = 1.2, Margin = new Thickness(0.8, 0, 0.8, 0), Fill = c, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(1, 0.25) };
@@ -916,6 +916,7 @@ namespace MacWin.Dock
         static void SetTile(Tile t, bool on, string state, bool available = true)
         {
             t.Circle.Background = on ? Accent : TileOff;
+            t.Icon.Foreground = on ? Brushes.White : White;
             t.State = state;
             t.Root.Opacity = available ? 1 : 0.4;
             t.Root.IsHitTestVisible = available;
@@ -951,7 +952,7 @@ namespace MacWin.Dock
             s.Track = new Grid { Height = 20, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(4, 0, 4, 0) };
             s.Track.Children.Add(new Border { Height = 5, CornerRadius = new CornerRadius(2.5), Background = Theme.Br("#3DFFFFFF"), VerticalAlignment = VerticalAlignment.Center });
             s.Fill = new Border { Height = 5, CornerRadius = new CornerRadius(2.5), Background = White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-            s.Knob = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            s.Knob = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                                   Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 0, Opacity = 0.5 } };
             s.Track.Children.Add(s.Fill);
             s.Track.Children.Add(s.Knob);
@@ -1113,7 +1114,7 @@ namespace MacWin.Dock
                 bool inMonth = day.Month == calMonth.Month, today = day.Date == now.Date;
                 var cell = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = today ? Accent : Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 1, 0, 1),
                                         Child = new TextBlock { Text = day.Day.ToString(), FontSize = 10.5, FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal,
-                                                                Foreground = today ? White : inMonth ? White : Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                                                                Foreground = today ? Brushes.White : inMonth ? White : Faint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 grid.Children.Add(cell);
             }
             // the wheel over the days changes month (elsewhere it changes tab)
