@@ -50,7 +50,7 @@ namespace MacWin.Dock
             if (IconPx == lastPx) return;
             lastPx = IconPx;
             foreach (var c in cells)
-                if (c.Kind == "app") c.Img.Source = DockIcons.Make(c.Source, c.Name, settings.IconShape, settings.IconTile, lastPx, settings.IconFill);
+                if (c.Kind == "app") c.Img.Source = DockIcons.Make(c.Source, c.Name, settings.IconShape, settings.TileNow, lastPx, settings.IconFill);
         }
 
         double WinH => Math.Ceiling(Base * (settings.MagnifyScale + 1.1) + 70);   // room above for magnified icons and the name
@@ -174,6 +174,7 @@ namespace MacWin.Dock
             if (DockApp.ShotMode && DockApp.ShotTile != null) settings.IconTile = DockApp.ShotTile;
             Refresh();
             if (DockApp.ShotMode) return;
+            ThemeMode.Changed += () => { if (settings.IconTile == "auto") Redraw(); };   // the icons follow Windows' mode too
             new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (s, e) => { Refresh(); KeepStrip(); }, Dispatcher);
             new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
             new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (s, e) => Watch(), Dispatcher);
@@ -221,7 +222,7 @@ namespace MacWin.Dock
             row.Children.Clear();
             tail.Children.Clear();
             cells.Clear();
-            Add(MakeCell("launcher", DockIcons.Launcher(settings.IconTile), "Apps", null));
+            Add(MakeCell("launcher", DockIcons.Launcher(settings.TileNow), "Apps", null));
             foreach (var i in items.Where(i => i.Pin != null)) Add(MakeCell("app", i.Icon, i.Name, i));
             var open = items.Where(i => i.Pin == null).ToList();
             if (open.Count > 0) { Add(Separator()); foreach (var i in open) Add(MakeCell("app", i.Icon, i.Name, i)); }
@@ -308,7 +309,7 @@ namespace MacWin.Dock
         Cell MakeCell(string kind, ImageSource img, string name, DockItem item)
         {
             var c = new Cell { Kind = kind, Item = item, Name = name };
-            c.Img = new Image { Source = kind == "launcher" ? img : DockIcons.Make(img, name, settings.IconShape, settings.IconTile, IconPx, settings.IconFill), Stretch = Stretch.Uniform };
+            c.Img = new Image { Source = kind == "launcher" ? img : DockIcons.Make(img, name, settings.IconShape, settings.TileNow, IconPx, settings.IconFill), Stretch = Stretch.Uniform };
             c.Source = img;
             RenderOptions.SetBitmapScalingMode(c.Img, BitmapScalingMode.HighQuality);
             // macOS icons sit on a soft shadow

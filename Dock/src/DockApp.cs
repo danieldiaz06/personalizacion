@@ -29,7 +29,7 @@ namespace MacWin.Dock
             int mshot = Array.IndexOf(args, "--menu-shot");
             if (shot < 0 && mshot >= 0) shot = mshot;
             ShotMode = shot >= 0;
-            // --tile claro|oscuro|color: try an appearance in the picture without saving it
+            // --tile auto|claro|oscuro|color: try an appearance in the picture without saving it
             int tile = Array.IndexOf(args, "--tile");
             if (ShotMode && tile >= 0 && args.Length > tile + 1) ShotTile = args[tile + 1];
             ShotOpaque = Array.IndexOf(args, "--opaque") >= 0;

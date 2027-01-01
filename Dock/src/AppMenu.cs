@@ -208,7 +208,7 @@ namespace MacWin.Dock
         string filledFor;
 
         /// <summary>What the tiles depend on: if it is the same, the ones already made are used.</summary>
-        string Look() => string.Join("|", settings.IconShape, settings.IconTile, settings.IconFill, settings.Pins.Count);
+        string Look() => string.Join("|", settings.IconShape, settings.TileNow, settings.IconFill, settings.Pins.Count);
 
         public void Open(string query = "")
         {
@@ -349,7 +349,7 @@ namespace MacWin.Dock
             var own = PinOf(a)?.Icon;
             ImageSource raw = own != null ? DockApps.Picture(own) : null;
             if (raw == null && !icons.TryGetValue(a.Id, out raw)) return null;   // still loading
-            return DockIcons.Make(raw, a.Name, settings.IconShape, settings.IconTile, (int)Math.Round(IconSide * dpi * (DockApp.ShotMode ? 2 : 1)), settings.IconFill);
+            return DockIcons.Make(raw, a.Name, settings.IconShape, settings.TileNow, (int)Math.Round(IconSide * dpi * (DockApp.ShotMode ? 2 : 1)), settings.IconFill);
         }
 
         /// <summary>The Dock's pin of this app, if it is in the Dock.</summary>

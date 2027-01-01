@@ -50,8 +50,10 @@ namespace MacWin.Dock
         public double IconScale { get; set; } = 0.92;
         /// <summary>"squircle": every icon as a macOS rounded square; "original": the Windows icons as they are.</summary>
         public string IconShape { get; set; } = "squircle";
-        /// <summary>Tile behind icons that aren't square: "claro", "oscuro" or "color".</summary>
-        public string IconTile { get; set; } = "claro";
+        /// <summary>Tile behind icons that aren't square: "auto" (light or dark like Windows), "claro", "oscuro" or "color".</summary>
+        public string IconTile { get; set; } = "auto";
+        /// <summary>The tile to draw now: "claro", "oscuro" or "color" (internal: not saved).</summary>
+        internal string TileNow => IconTile != "auto" ? IconTile : ThemeMode.Light ? "claro" : "oscuro";
         /// <summary>How much of its tile a non-square icon (Chrome, Spotify, folders) fills: 0.5 to 1.</summary>
         public double IconFill { get; set; } = 0.86;
         /// <summary>The plate lets the desktop show through (false: solid).</summary>
@@ -83,7 +85,7 @@ namespace MacWin.Dock
             s.IconScale = Math.Max(0.6, Math.Min(1, s.IconScale));
             s.IconFill = Math.Max(0.5, Math.Min(1, s.IconFill));
             if (s.IconShape != "original") s.IconShape = "squircle";
-            if (s.IconTile != "oscuro" && s.IconTile != "color") s.IconTile = "claro";
+            if (s.IconTile != "claro" && s.IconTile != "oscuro" && s.IconTile != "color") s.IconTile = "auto";
             return s;
         }
 

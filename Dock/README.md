@@ -100,7 +100,7 @@ Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra 
 - **Tamaño de los iconos**: cuánto ocupa cada icono dentro de su sitio (60–100 %).
 - **Ampliación** y **cuánto crece** el icono bajo el ratón (×1,1 a ×2).
 - **Forma de los iconos**: *Cuadrados (macOS)*, todos como el cuadrado redondeado de macOS, u *Originales*, los de Windows tal cual.
-- **Apariencia**: los iconos que ya son cuadrados se recortan a la forma de macOS; los demás (Chrome, Spotify, carpetas…) se ponen sobre una placa *clara*, *oscura* o *del color del icono*. Los que son un dibujo blanco sobre un color liso (Claude…) se invierten: el dibujo en su color sobre la misma placa que el resto. En **Oscura** (modo oscuro, como en macOS) además los iconos cuadrados con fondo blanco (Notas, Calendario…) pasan al mismo gris oscuro que las placas y conservan sus colores. El botón de apps también sigue la apariencia elegida.
+- **Apariencia**: los iconos que ya son cuadrados se recortan a la forma de macOS; los demás (Chrome, Spotify, carpetas…) se ponen sobre una placa *clara*, *oscura* o *de su color*. En **Automática** (la de serie) es clara u oscura según el modo de Windows y cambia con él al momento. Los que son un dibujo blanco sobre un color liso (Claude…) se invierten: el dibujo en su color sobre la misma placa que el resto. En **Oscura** (modo oscuro, como en macOS) además los iconos cuadrados con fondo blanco (Notas, Calendario…) pasan al mismo gris oscuro que las placas y conservan sus colores. El botón de apps también sigue la apariencia elegida.
 - **Ajuste al cuadrado**: cuánto llenan su cuadrado los iconos que no son cuadrados (Chrome, Spotify, carpetas…), de *con margen* (50 %) a *hasta el borde* (100 %, recortados a la forma de macOS). Por defecto, 86 %.
 - **Fondo**: *Translúcido* (se ve el escritorio a través, como en macOS) u *Opaco* (placa sólida).
 - **Posición**: *Flotante* (separado del borde de abajo y con todas las esquinas redondeadas) o *Pegado al borde* (apoyado en el borde de la pantalla, como el Dock clásico de macOS).
@@ -186,7 +186,7 @@ La versión de Linux está en [`linux/`](linux) y la de Android en [`android/`](
 - `Shared\WinTaskbar.cs`: esconder y devolver la barra de tareas de Windows (lo usa también el desinstalador).
 - `setup\DockSetup.cs`: el instalador.
 
-Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana; `Dock.exe --menu-shot captura.png [búsqueda]`, la del menú de apps (con `--demo`, solo apps de ejemplo). Con `--tile claro|oscuro|color`, `--opaque`, `--edge`, `--expanded`, `--light` o `--dark` se prueba un aspecto sin guardarlo.
+Para revisar el diseño sin tocar la pantalla, `Dock.exe --shot captura.png` guarda una imagen del Dock y se cierra; `Dock.exe --settings-shot captura.png`, la de la ventana de ajustes; `Dock.exe --panel-shot captura.png music|controls|calendar|apps|claude|timer|shelf|battery`, la de esa ventana; `Dock.exe --menu-shot captura.png [búsqueda]`, la del menú de apps (con `--demo`, solo apps de ejemplo). Con `--tile auto|claro|oscuro|color`, `--opaque`, `--edge`, `--expanded`, `--light` o `--dark` se prueba un aspecto sin guardarlo.
 
 ## Compilar
 

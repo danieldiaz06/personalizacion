@@ -81,9 +81,9 @@ namespace MacWin.Dock
             AddChoice(icons, "Forma", new[] { ("Cuadrados (macOS)", "squircle"), ("Originales", "original") },
                 () => s.IconShape, v => { s.IconShape = v; dock.Redraw(); });
             Line(icons);
-            AddChoice(icons, "Apariencia", new[] { ("Clara", "claro"), ("Oscura", "oscuro"), ("Color del icono", "color") },
+            AddChoice(icons, "Apariencia", new[] { ("Automática", "auto"), ("Clara", "claro"), ("Oscura", "oscuro"), ("Su color", "color") },
                 () => s.IconTile, v => { s.IconTile = v; dock.Redraw(); }, () => s.IconShape != "original");
-            icons.Children.Add(new TextBlock { Text = "Oscura: modo oscuro como en macOS, con placas oscuras y los iconos blancos en gris oscuro.", Foreground = Theme.TextFaint, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 2) });
+            icons.Children.Add(new TextBlock { Text = "Automática: clara u oscura según el modo de Windows. Oscura: como en macOS, con placas oscuras y los iconos blancos en gris oscuro.", Foreground = Theme.TextFaint, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 2) });
             Line(icons);
             AddSlider(icons, "Ajuste al cuadrado", "Con margen", "Hasta el borde",
                 () => (s.IconFill - 0.5) / 0.5,
