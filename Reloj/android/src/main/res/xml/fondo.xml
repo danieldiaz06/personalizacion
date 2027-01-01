@@ -1,4 +1,0 @@
-<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/descripcion"
-    android:settingsActivity="com.misapps.reloj.MainActivity"
-    android:thumbnail="@mipmap/ic_launcher"/>

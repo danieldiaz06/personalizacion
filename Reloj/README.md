@@ -2,7 +2,7 @@
 
 <h1 align="center">Reloj</h1>
 
-<p align="center">La hora dentro del fondo de pantalla, con el sujeto de la foto por delante de los números. Para Windows, Linux y Android.</p>
+<p align="center">La hora dentro del fondo de pantalla, con el sujeto de la foto por delante de los números. Para Windows y Linux.</p>
 
 <p align="center"><a href="README.en.md">Read in English</a> · <a href="../README.md">Personalización</a></p>
 
@@ -60,20 +60,9 @@ cualquier editor que guarde PNG con transparencia.
 Pone el fondo en GNOME, Cinnamon, MATE, Plasma y XFCE, y con `swaybg` (Sway) o `feh` (otros con X11). Está probado con `feh` en una
 pantalla virtual y con un GNOME simulado, no en cada escritorio.
 
-## Android
-
-![Reloj en Android: los ajustes y el fondo puesto](docs/screenshots/android.jpg)
-
-**[Descarga Reloj.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Reloj.apk)** (Android 8 o posterior), elige la imagen y pulsa *Poner de fondo*. Es un fondo animado que
-solo se dibuja una vez por minuto, mientras se ve, así que apenas gasta batería.
-
-Para que algo quede por delante de la hora hace falta la misma imagen en PNG sin el fondo. En muchos móviles la galería
-la saca manteniendo pulsado el sujeto; tiene que conservar el tamaño de la foto original para que encaje.
-
 ## Código
 
-La versión de Linux está en [`linux/`](linux) y la de Android en [`android/`](android). La de Windows:
-
+La versión de Linux está en [`linux/`](linux). La de Windows:
 
 - `src\RelojApp.cs`: arranque y una sola instancia.
 - `src\Wallpaper.cs`: los ajustes, la escena (imagen, hora, recorte), pintarla y ponerla de fondo cada minuto, y el menú de la bandeja. (Meter una ventana detrás de los iconos, como Wallpaper Engine, no se ve en Windows 11 24H2 y posteriores.)

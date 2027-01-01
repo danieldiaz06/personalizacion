@@ -2,7 +2,7 @@
 
 <h1 align="center">Dock</h1>
 
-<p align="center">Un Dock al estilo de macOS que sustituye a la barra de tareas de Windows 10/11. También para Linux y como pantalla de inicio de Android.</p>
+<p align="center">Un Dock al estilo de macOS que sustituye a la barra de tareas de Windows 10/11. También para Linux.</p>
 
 <p align="center"><a href="README.en.md">Read in English</a> · <a href="../README.md">Personalización</a></p>
 
@@ -16,7 +16,7 @@ Descarga `DockSetup.exe` de la [última versión](https://github.com/danieldiaz0
 
 Se actualiza solo: cuando sale una versión nueva la descarga y la instala con el equipo sin usar, sin cambiar tus ajustes.
 
-Lo que sigue describe la versión de **Windows**. Las de [Linux](#linux) y [Android](#android) son más sencillas.
+Lo que sigue describe la versión de **Windows**. La de [Linux](#linux) es más sencilla.
 
 ## Qué tiene
 
@@ -151,25 +151,9 @@ No tiene vistas previas, música, controles rápidos, bandeja del sistema ni uso
 MATE, XFCE, Plasma con X11, Openbox, i3…). **En GNOME y Plasma con Wayland no sirve**: no dejan que una app así se coloque en el
 borde ni vea las ventanas de las demás. Está probado con Openbox en una pantalla virtual, no en cada escritorio.
 
-## Android
-
-![El Dock en Android: inicio, menú de apps y buscador](docs/screenshots/android.jpg)
-
-**[Descarga Dock.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock.apk)** (Android 8 o posterior), ábrelo y pulsa *Usar Dock como pantalla de inicio*.
-
-- El Dock abajo, con el botón de apps y hasta cinco apps; la primera vez, teléfono, mensajes, navegador y cámara.
-- **Apps** o deslizar hacia arriba abre el menú, con el mismo buscador: apps, sus accesos directos y pantallas de Ajustes. Intro abre lo primero.
-- **Buscar también en tus archivos** es opcional: pide el permiso de acceso a los archivos, y solo se usa para encontrarlos por su nombre.
-- **Mantener pulsada** una app: añadirla o quitarla del Dock, moverla, ver su información o desinstalarla. En un hueco del
-  inicio: cambiar el fondo o volver a otra pantalla de inicio.
-
-No tiene widgets, carpetas ni avisos en los iconos. Los atajos de gestos del fabricante pueden ir algo menos fluidos con
-una pantalla de inicio que no es la suya.
-
 ## Código
 
-La versión de Linux está en [`linux/`](linux) y la de Android en [`android/`](android). La de Windows:
-
+La versión de Linux está en [`linux/`](linux). La de Windows:
 
 - `src\DockApp.cs`: arranque, una sola instancia y devolver la barra de tareas al salir.
 - `src\DockWindow.cs`: el Dock, la ampliación, los clics, arrastrar y soltar, los menús, ocultarse y la franja reservada.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prueba en una pantalla virtual: pone la hora, cambia un ajuste y se cierra. prueba.sh <programa> <carpeta de capturas>
 set -e
-R=$1; C=$2; P=$PWD/../android/prueba
+R=$1; C=$2; P=$PWD/prueba
 mkdir -p "$C"
 export HOME; HOME=$(mktemp -d)
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CURRENT_DESKTOP WAYLAND_DISPLAY

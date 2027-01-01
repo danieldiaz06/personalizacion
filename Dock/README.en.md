@@ -41,14 +41,6 @@ app menu with the same search: apps by what they do, their actions, desktop sett
 quick settings, tray or Claude usage. It works on X11 desktops; **not on GNOME or Plasma with Wayland**, which don't let an app
 like this place itself or see other windows. Tested with Openbox on a virtual display, not on every desktop.
 
-## Android
-
-![The Dock on Android: home, app menu and search](docs/screenshots/android.jpg)
-
-**[Download Dock.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Dock.apk)** (Android 8 or later), open it and tap *Usar Dock como pantalla de inicio* to make it your
-home screen. A dock with up to five apps, and the app menu with search (button or swipe up): apps, their shortcuts, Settings screens and, only if you grant access, your files by name. Long-press an app to pin, move or
-uninstall it. No widgets, folders or notification badges.
-
 ## Privacy
 
 No telemetry. It connects to GitHub to look for updates, and for the Claude usage meter (Windows only): it reads the

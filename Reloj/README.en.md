@@ -35,14 +35,6 @@ controlled from the terminal and changes apply at once: `reloj fondo IMAGE`, `re
 (`reloj ayuda` lists them). `reloj salir` restores your wallpaper. Works on GNOME, Cinnamon, MATE, Plasma and XFCE, and with
 `swaybg` or `feh`. Tested with `feh` on a virtual display and a simulated GNOME, not on every desktop.
 
-## Android
-
-![Reloj on Android: settings and the wallpaper](docs/screenshots/android.jpg)
-
-**[Download Reloj.apk](https://github.com/danieldiaz06/personalizacion/releases/latest/download/Reloj.apk)** (Android 8 or later), pick an image and tap *Poner de fondo*. It is a live wallpaper that
-draws once a minute and only while visible. To put something in front of the time, pick the same image as a PNG without its
-background, at the original size.
-
 ## Build
 
 From the repository root:
