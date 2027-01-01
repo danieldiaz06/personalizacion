@@ -154,7 +154,7 @@ namespace MacWin.Dock
                 dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
             };
 
-            if (!shot) new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
+            trackTimer.Tick += (s, e) => Track();   // it only runs while the panel is open
             new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (s, e) => Tick(), Dispatcher);
 
             quick.ReadVolume();
@@ -181,6 +181,8 @@ namespace MacWin.Dock
             if (was && tab != tabName) cardShown = false;
             tab = tabName;
             open = true;
+            if (!was) wasDown = true;   // the click that opens it isn't one outside
+            if (!shotMode) trackTimer.Start();
             noticeOn = false;
             if (!was)
             {
@@ -282,10 +284,14 @@ namespace MacWin.Dock
         }
 
         bool wasDown;
+        readonly DispatcherTimer trackTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(50) };
+        /// <summary>The Dock is on screen: while it is hidden, its little bars don't move.</summary>
+        public bool BarShown = true;
 
         /// <summary>A click anywhere else closes the panel (our window never takes the focus, so watch the mouse).</summary>
         void Track()
         {
+            if (!open) { trackTimer.Stop(); return; }
             if (frozen) return;
             bool down = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
             if (open && down && !wasDown && !modal && !dragging && !sliding && Native.GetCursorPos(out var pt) && !Inside(pt)) ClosePanel();
@@ -308,7 +314,7 @@ namespace MacWin.Dock
             // the volume keys: keep the speaker icon in step (every second)
             if (++volumeTicks % 4 == 0 && settings.ShowNetwork) { quick.ReadVolume(); UpdateVolumeGlyph(); }
             if (mode == Mode.Open && tab == "music") TickProgress();
-            if (MusicInBar) TickEqualizer();
+            if (MusicInBar && BarShown) TickEqualizer();
             if (mode == Mode.Open && tab == "controls" && ++controlsTicks % 8 == 0) RefreshControls(controlsTicks % 24 == 0);   // volume keys, Wi‑Fi...
             if (mode == Mode.Open && tab == "calendar" && DateTime.Now.Minute != calendarMinute) RefreshCalendar();
         }
@@ -514,7 +520,9 @@ namespace MacWin.Dock
             foreach (var b in bars)
             {
                 double target = media.IsPlaying ? 0.25 + rnd.NextDouble() * 0.75 : 0.2;
-                ((ScaleTransform)b.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(240)) { EasingFunction = new SineEase() });
+                var a = new DoubleAnimation(target, TimeSpan.FromMilliseconds(240)) { EasingFunction = new SineEase() };
+                Timeline.SetDesiredFrameRate(a, 15);   // enough for bars this small; each frame draws the Dock again
+                ((ScaleTransform)b.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty, a);
             }
         }
 

@@ -184,16 +184,24 @@ namespace MacWin.Dock
         static IAudioEndpointVolume Endpoint(out string name)
         {
             name = null;
+            // asked every second: what Windows gives is returned at once, not left for the garbage collector
+            IMMDeviceEnumerator en = null;
+            IMMDevice dev = null;
             try
             {
-                var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-                if (en.GetDefaultAudioEndpoint(0 /*render*/, 1 /*multimedia*/, out var dev) != 0 || dev == null) return null;
+                en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+                if (en.GetDefaultAudioEndpoint(0 /*render*/, 1 /*multimedia*/, out dev) != 0 || dev == null) return null;
                 name = DeviceName(dev);
                 var iid = typeof(IAudioEndpointVolume).GUID;
                 dev.Activate(ref iid, 23 /*CLSCTX_ALL*/, IntPtr.Zero, out object o);
                 return o as IAudioEndpointVolume;
             }
             catch { return null; }
+            finally
+            {
+                if (dev != null) Marshal.ReleaseComObject(dev);
+                if (en != null) Marshal.ReleaseComObject(en);
+            }
         }
 
         /// <summary>The friendly name of an audio device ("Altavoces (Realtek…)").</summary>
@@ -203,13 +211,17 @@ namespace MacWin.Dock
             {
                 if (dev.OpenPropertyStore(0, out var store) == 0 && store != null)
                 {
-                    var key = new PROPERTYKEY(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 14);
-                    if (store.GetValue(ref key, out var pv) == 0)
+                    try
                     {
-                        string name = pv.vt == 31 /*LPWSTR*/ ? Marshal.PtrToStringUni(pv.p) : null;
-                        Native.PropVariantClear(ref pv);
-                        return name;
+                        var key = new PROPERTYKEY(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 14);
+                        if (store.GetValue(ref key, out var pv) == 0)
+                        {
+                            string name = pv.vt == 31 /*LPWSTR*/ ? Marshal.PtrToStringUni(pv.p) : null;
+                            Native.PropVariantClear(ref pv);
+                            return name;
+                        }
                     }
+                    finally { Marshal.ReleaseComObject(store); }
                 }
             }
             catch { }

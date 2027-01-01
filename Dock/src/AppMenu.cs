@@ -337,7 +337,7 @@ namespace MacWin.Dock
                     }
                 }
                 catch (Exception e) { DockApps.LogError("Menú de apps: " + e); }
-                finally { Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => reading = false)); }
+                finally { Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { reading = false; Memory.ReleaseLater(); })); }
             }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
             t.SetApartmentState(ApartmentState.STA);   // the shell's objects need it
             t.Start();

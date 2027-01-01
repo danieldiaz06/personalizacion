@@ -43,6 +43,9 @@ namespace MacWin.Dock
 
             // light or dark like Windows; --light / --dark: one of them, in the picture
             ThemeMode.Follow(!ShotMode ? (bool?)null : Array.IndexOf(args, "--light") >= 0 ? true : Array.IndexOf(args, "--dark") >= 0 ? false : (bool?)null);
+            // small windows that are still most of the time: drawn without the graphics card, whose driver
+            // alone takes more memory inside the process than the whole Dock
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             var app = new DockApp { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             Theme.Install(app);
             DockWindow dock = null;

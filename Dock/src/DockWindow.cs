@@ -176,9 +176,9 @@ namespace MacWin.Dock
             if (DockApp.ShotMode) return;
             ThemeMode.Changed += () => { if (settings.IconTile == "auto") Redraw(); };   // the icons follow Windows' mode too
             new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (s, e) => { Refresh(); KeepStrip(); }, Dispatcher);
-            new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
+            trackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(TrackFast), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
             new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (s, e) => Watch(), Dispatcher);
-            new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (s, e) => PreviewTick(), Dispatcher);
+            previewTimer.Tick += (s, e) => PreviewTick();   // it only runs with the mouse on an icon or the previews up
             preview.Done += ClosePreview;
             Closed += (s, e) => { preview.Close(); panel.Close(); menu.Close(); };
             SyncTaskbar();
@@ -326,7 +326,7 @@ namespace MacWin.Dock
             c.Root = sp;
             PlaceInCell(c);
 
-            sp.MouseEnter += (s, e) => { hovered = c; if (!preview.IsVisible) ShowTip(c.Name); };
+            sp.MouseEnter += (s, e) => { hovered = c; if (!preview.IsVisible) ShowTip(c.Name); if (!DockApp.ShotMode) previewTimer.Start(); };
             sp.MouseLeave += (s, e) => { if (hovered == c && drag == null) { hovered = null; HideTip(); } };
             sp.MouseLeftButtonDown += (s, e) => { press = c; pressAt = e.GetPosition(root); sp.CaptureMouse(); e.Handled = true; };
             sp.MouseMove += (s, e) => DragMove_(c, e);
@@ -451,8 +451,11 @@ namespace MacWin.Dock
         /// Resting on a running app shows its windows' previews; moving to another app switches at once;
         /// leaving both the icon and the previews hides them.
         /// </summary>
+        readonly DispatcherTimer previewTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(50) };
+
         void PreviewTick()
         {
+            if (hovered == null && !preview.IsVisible) { previewTimer.Stop(); previewFor = null; previewWait = previewAway = 0; return; }
             if (menuOpen || drag != null || press != null || !shown || frozen) { ClosePreview(); previewWait = 0; return; }
             var c = hovered != null && hovered.Kind == "app" && hovered.Item != null && hovered.Item.Running ? hovered : null;
             Native.GetCursorPos(out var pt);
@@ -890,6 +893,7 @@ namespace MacWin.Dock
         {
             if (shown == show) return;
             shown = show;
+            panel.BarShown = show;
             if (!show) { HideTip(); Unmagnify(); if (panel.Busy) panel.ClosePanel(); }
             double hiddenY = PlateH + Bottom + 8, to = show ? 0 : hiddenY;
             int run = ++slideRun;
@@ -916,11 +920,20 @@ namespace MacWin.Dock
         readonly System.Diagnostics.Stopwatch trackClock = System.Diagnostics.Stopwatch.StartNew();
         bool covering;
         double coverAge = 1000;
+        const int TrackFast = 33, TrackSlow = 100;
+        DispatcherTimer trackTimer;
+
+        /// <summary>How often to look: often only when the Dock may be about to move.</summary>
+        void TrackEvery(int ms)
+        {
+            if (trackTimer != null && trackTimer.Interval.TotalMilliseconds != ms) trackTimer.Interval = TimeSpan.FromMilliseconds(ms);
+        }
 
         /// <summary>Hides the Dock and brings it back: <see cref="HideLogic"/> decides, this tells it what is going on.</summary>
         void Track()
         {
             if (frozen) return;
+            TrackEvery(TrackSlow);
             double ms = Math.Min(200, trackClock.Elapsed.TotalMilliseconds);
             trackClock.Restart();
             if (FullScreen.Active)
@@ -933,8 +946,10 @@ namespace MacWin.Dock
             if (!canHide || settingsWin != null || panel.Busy || menu.IsOpen) { SetShown(true); hiding.Reset(); return; }
             if (!Native.GetCursorPos(out var pt)) return;
             // looking at the windows costs more than looking at the mouse: less often
-            if (!settings.AutoHide && (coverAge += ms) >= 100) { coverAge = 0; covering = Covered(); }
+            if (!settings.AutoHide && (coverAge += ms) >= 180) { coverAge = 0; covering = Covered(); }
             double x = pt.X / dpi, fromBottom = SystemParameters.PrimaryScreenHeight - pt.Y / dpi;
+            // near the bottom edge, or up with something that will hide it
+            if (Math.Abs(fromBottom) < 200 || (shown && (settings.AutoHide || covering))) TrackEvery(TrackFast);
             SetShown(hiding.Step(shown, ms, new HideLogic.Input
             {
                 Always = settings.AutoHide,
