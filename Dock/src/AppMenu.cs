@@ -208,7 +208,7 @@ namespace MacWin.Dock
         string filledFor;
 
         /// <summary>What the tiles depend on: if it is the same, the ones already made are used.</summary>
-        string Look() => string.Join("|", settings.IconShape, settings.TileNow, settings.IconFill, settings.Pins.Count);
+        string Look() => string.Join("|", settings.IconShape, settings.TileNow, ThemeMode.Light, settings.IconFill, settings.Pins.Count);
 
         public void Open(string query = "")
         {

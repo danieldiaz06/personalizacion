@@ -50,9 +50,11 @@ namespace MacWin.Dock
         public double IconScale { get; set; } = 0.92;
         /// <summary>"squircle": every icon as a macOS rounded square; "original": the Windows icons as they are.</summary>
         public string IconShape { get; set; } = "squircle";
-        /// <summary>Tile behind icons that aren't square: "auto" (light or dark like Windows), "claro", "oscuro" or "color".</summary>
-        public string IconTile { get; set; } = "auto";
-        /// <summary>The tile to draw now: "claro", "oscuro" or "color" (internal: not saved).</summary>
+        /// <summary>Icons that aren't square: "ajustado" (no plate, they fill the square), or on a plate: "auto" (light or dark like Windows), "claro" or "oscuro".</summary>
+        public string IconTile { get; set; } = DockIcons.Fitted;
+        /// <summary>The settings already know the icons without a plate (from before it: they are switched to them once).</summary>
+        public bool KnowsFitted { get; set; }
+        /// <summary>The tile to draw now: "ajustado", "claro" or "oscuro" (internal: not saved).</summary>
         internal string TileNow => IconTile != "auto" ? IconTile : ThemeMode.Light ? "claro" : "oscuro";
         /// <summary>How much of its tile a non-square icon (Chrome, Spotify, folders) fills: 0.5 to 1.</summary>
         public double IconFill { get; set; } = 0.86;
@@ -85,7 +87,8 @@ namespace MacWin.Dock
             s.IconScale = Math.Max(0.6, Math.Min(1, s.IconScale));
             s.IconFill = Math.Max(0.5, Math.Min(1, s.IconFill));
             if (s.IconShape != "original") s.IconShape = "squircle";
-            if (s.IconTile != "claro" && s.IconTile != "oscuro" && s.IconTile != "color") s.IconTile = "auto";
+            if (!s.KnowsFitted) { s.IconTile = DockIcons.Fitted; s.KnowsFitted = true; if (!DockApp.ShotMode) s.Save(); }
+            if (s.IconTile != "claro" && s.IconTile != "oscuro" && s.IconTile != "auto") s.IconTile = DockIcons.Fitted;
             return s;
         }
 

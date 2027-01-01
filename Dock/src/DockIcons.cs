@@ -9,7 +9,7 @@ namespace MacWin.Dock
     /// <summary>
     /// Windows icons in the macOS format: every app as the same rounded square ("squircle").
     ///  - Icons that already fill their square (Notes, Calendar...) are cut to the squircle.
-    ///  - The rest (Chrome, Spotify, folders...) go on a tile, light, dark or tinted with the icon's colour.
+    ///  - The rest (Chrome, Spotify, folders...) fill the square with their own colours or go on a light or dark tile.
     /// </summary>
     public static class DockIcons
     {
@@ -42,10 +42,10 @@ namespace MacWin.Dock
         /// <summary>Icons that come with their own dark drawing ("x-claro.ico" next to "x-oscuro.ico"): light one -> dark one.</summary>
         internal static readonly Dictionary<ImageSource, ImageSource> DarkVersion = new Dictionary<ImageSource, ImageSource>();
 
-        /// <summary>The icon as the Dock shows it. shape: "squircle" or "original"; tile: "claro", "oscuro" or "color".</summary>
+        /// <summary>The icon as the Dock shows it. shape: "squircle" or "original"; tile: "claro", "oscuro" or <see cref="Fitted"/>.</summary>
         public static ImageSource Make(ImageSource src, string name, string shape, string tile, int px, double fill = 0.86)
         {
-            if (src != null && tile == "oscuro" && shape != "original" && DarkVersion.TryGetValue(src, out var dark)) src = dark;
+            if (src != null && (tile == "oscuro" || tile == Fitted && !ThemeMode.Light) && shape != "original" && DarkVersion.TryGetValue(src, out var dark)) src = dark;
             fill = Math.Round(Math.Max(0.5, Math.Min(1, fill)), 2);
             string id = "letter:" + name;
             if (src != null && !ids.TryGetValue(src, out id)) ids[src] = id = ids.Count.ToString();
@@ -87,6 +87,92 @@ namespace MacWin.Dock
             catch { return img; }
         }
 
+        /// <summary>The appearance without plates: every icon fills the square with its own colours.</summary>
+        public const string Fitted = "ajustado";
+
+        /// <summary>
+        /// An icon that covers most of its square (Chrome, Spotify: round): its edge colours go on to the corners,
+        /// so it fills the whole square. Null when it is a loose drawing (a folder, a letter...).
+        /// </summary>
+        static BitmapSource Spread(BitmapSource b)
+        {
+            try
+            {
+                var c = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
+                int w = c.PixelWidth, h = c.PixelHeight, stride = w * 4;
+                var px = new byte[stride * h];
+                c.CopyPixels(px, stride, 0);
+                int opaque = 0;
+                for (int i = 3; i < px.Length; i += 4) if (px[i] > 200) opaque++;
+                if (opaque < w * h * 0.7) return null;
+                // the four sides must be reached too: a round icon does, a wide or tall one doesn't
+                int m = Math.Max(1, w / 20);
+                byte A(int x, int y) => px[y * stride + x * 4 + 3];
+                if (A(w / 2, m) < 200 || A(w / 2, h - 1 - m) < 200 || A(m, h / 2) < 200 || A(w - 1 - m, h / 2) < 200) return null;
+
+                var o = new byte[px.Length];
+                double cx = (w - 1) / 2.0, cy = (h - 1) / 2.0, inside = w * 0.02;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int i = y * stride + x * 4;
+                        int a = px[i + 3], from = i;
+                        if (a < 255)
+                        {
+                            // towards the centre until the solid part, and a little more (the edge is often blurred or darker)
+                            double dx = cx - x, dy = cy - y, len = Math.Sqrt(dx * dx + dy * dy);
+                            if (len > 0) { dx /= len; dy /= len; }
+                            double extra = -1;
+                            for (double s = 0; s <= len; s++)
+                            {
+                                int q = (int)Math.Round(y + dy * s) * stride + (int)Math.Round(x + dx * s) * 4;
+                                if (px[q + 3] < 250) continue;
+                                if (extra < 0) extra = s + inside;
+                                from = q;
+                                if (s >= extra) break;
+                            }
+                        }
+                        for (int k = 0; k < 3; k++) o[i + k] = (byte)((px[i + k] * a + px[from + k] * (255 - a)) / 255);
+                        o[i + 3] = 255;
+                    }
+                var res = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, o, stride);
+                res.Freeze();
+                return res;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Behind a loose drawing: its own colour, deep if the drawing is light and light if it is dark, so it always stands out.</summary>
+        static Brush OwnBrush(BitmapSource b, Color main)
+        {
+            double light = 0, n = 0;
+            try
+            {
+                var c = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
+                int stride = c.PixelWidth * 4;
+                var px = new byte[stride * c.PixelHeight];
+                c.CopyPixels(px, stride, 0);
+                for (int i = 0; i < px.Length; i += 4)
+                {
+                    if (px[i + 3] < 128) continue;
+                    light += (0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]) / 255;
+                    n++;
+                }
+            }
+            catch { }
+            bool dark = n > 0 && light / n < 0.3;
+            Color top, bottom;
+            if (Math.Max(main.R, Math.Max(main.G, main.B)) - Math.Min(main.R, Math.Min(main.G, main.B)) < 20)
+            {
+                top = Theme.Col(dark ? "#D6D6DC" : DarkTop); bottom = Theme.Col(dark ? "#AEAEB6" : DarkBottom);
+            }
+            else if (dark) { top = Mix(main, Colors.White, 0.7); bottom = Mix(main, Colors.White, 0.45); }
+            else { top = Mix(main, Colors.Black, 0.55); bottom = Mix(main, Colors.Black, 0.76); }
+            var res = new LinearGradientBrush(top, bottom, 90);
+            res.Freeze();
+            return res;
+        }
+
         /// <summary>fill: how much of the tile a non-square icon takes (1 = edge to edge, clipped to the squircle).</summary>
         static ImageSource Compose(ImageSource src, string tile, double fill)
         {
@@ -95,6 +181,33 @@ namespace MacWin.Dock
             Analyse(t, out bool fills, out Color main);
 
             var g = new DrawingGroup();
+
+            if (tile == Fitted)
+            {
+                // no plate: the icon itself is the square
+                var full = fills ? t : Spread(t);
+                if (full != null)
+                {
+                    var pic = new DrawingGroup { ClipGeometry = Squircle };
+                    RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.Fant);
+                    pic.Children.Add(new ImageDrawing(full, new Rect(-3, -3, 106, 106)));
+                    g.Children.Add(pic);
+                    g.Children.Add(new GeometryDrawing(null, new Pen(TileEdge("claro"), 1), Squircle));
+                }
+                else
+                {
+                    g.Children.Add(new GeometryDrawing(OwnBrush(t, main), new Pen(TileEdge("claro"), 1), Squircle));
+                    var glyph = new DrawingGroup { ClipGeometry = Squircle };
+                    RenderOptions.SetBitmapScalingMode(glyph, BitmapScalingMode.Fant);
+                    double side = 100 * fill, at = (100 - side) / 2;
+                    glyph.Children.Add(new ImageDrawing(t, new Rect(at, at, side, side)));
+                    g.Children.Add(glyph);
+                }
+                var res = new DrawingImage(g);
+                res.Freeze();
+                return res;
+            }
+
             BitmapSource glyphOnly = fills ? ColourTileGlyph(t) : null;
             if (glyphOnly != null)
             {
@@ -229,7 +342,6 @@ namespace MacWin.Dock
         {
             Brush b;
             if (tile == "oscuro") b = new LinearGradientBrush(Theme.Col(DarkTop), Theme.Col(DarkBottom), 90);
-            else if (tile == "color") b = new LinearGradientBrush(Mix(main, Colors.White, 0.82), Mix(main, Colors.White, 0.62), 90);
             else b = new LinearGradientBrush(Theme.Col("#FFFFFF"), Theme.Col("#E2E2E8"), 90);
             b.Freeze();
             return b;

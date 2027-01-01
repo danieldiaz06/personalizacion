@@ -43,17 +43,8 @@ namespace MacWin.Dock
             Grid.SetColumn(colR, 2);
             cols.Children.Add(colL); cols.Children.Add(colR);
 
-            // title bar: the three lights (only the red one does something) and the title
-            var bar = new Grid { Margin = new Thickness(-6, 0, 0, 14) };
-            var lights = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var close = Light(Theme.Red);
-            close.MouseLeftButtonUp += (o, e) => Close();
-            close.Cursor = Cursors.Hand;
-            close.ToolTip = "Cerrar";
-            lights.Children.Add(close);
-            lights.Children.Add(Light(Theme.Br("#4A4A4E")));
-            lights.Children.Add(Light(Theme.Br("#4A4A4E")));
-            bar.Children.Add(lights);
+            // title bar: only the title ("Listo" or Esc close the window)
+            var bar = new Grid { Margin = new Thickness(0, 0, 0, 14) };
             bar.Children.Add(new TextBlock { Text = "Dock", FontWeight = FontWeights.SemiBold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center });
             body.Children.Add(bar);
             body.Children.Add(cols);
@@ -81,9 +72,9 @@ namespace MacWin.Dock
             AddChoice(icons, "Forma", new[] { ("Cuadrados (macOS)", "squircle"), ("Originales", "original") },
                 () => s.IconShape, v => { s.IconShape = v; dock.Redraw(); });
             Line(icons);
-            AddChoice(icons, "Apariencia", new[] { ("Automática", "auto"), ("Clara", "claro"), ("Oscura", "oscuro"), ("Su color", "color") },
+            AddChoice(icons, "Apariencia", new[] { ("Sin placa", DockIcons.Fitted), ("Automática", "auto"), ("Clara", "claro"), ("Oscura", "oscuro") },
                 () => s.IconTile, v => { s.IconTile = v; dock.Redraw(); }, () => s.IconShape != "original");
-            icons.Children.Add(new TextBlock { Text = "Automática: clara u oscura según el modo de Windows. Oscura: como en macOS, con placas oscuras y los iconos blancos en gris oscuro.", Foreground = Theme.TextFaint, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 2) });
+            icons.Children.Add(new TextBlock { Text = "Sin placa: cada icono llena el cuadrado con sus colores. Automática: placa clara u oscura según el modo de Windows.", Foreground = Theme.TextFaint, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 2) });
             Line(icons);
             AddSlider(icons, "Ajuste al cuadrado", "Con margen", "Hasta el borde",
                 () => (s.IconFill - 0.5) / 0.5,
@@ -170,8 +161,6 @@ namespace MacWin.Dock
         }
 
         // =================================================================== building blocks
-
-        static Border Light(Brush b) => new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = b, Margin = new Thickness(0, 0, 8, 0) };
 
         /// <summary>A titled rounded box, like the groups of macOS settings.</summary>
         static StackPanel Group(Panel parent, string title)

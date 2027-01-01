@@ -174,7 +174,7 @@ namespace MacWin.Dock
             if (DockApp.ShotMode && DockApp.ShotTile != null) settings.IconTile = DockApp.ShotTile;
             Refresh();
             if (DockApp.ShotMode) return;
-            ThemeMode.Changed += () => { if (settings.IconTile == "auto") Redraw(); };   // the icons follow Windows' mode too
+            ThemeMode.Changed += () => { if (settings.IconTile == "auto" || settings.IconTile == DockIcons.Fitted) Redraw(); };   // the icons follow Windows' mode too
             new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (s, e) => { Refresh(); KeepStrip(); }, Dispatcher);
             trackTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(TrackFast), DispatcherPriority.Normal, (s, e) => Track(), Dispatcher);
             new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (s, e) => Watch(), Dispatcher);
