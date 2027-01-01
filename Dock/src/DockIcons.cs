@@ -95,11 +95,11 @@ namespace MacWin.Dock
             Analyse(t, out bool fills, out Color main);
 
             var g = new DrawingGroup();
-            BitmapSource glyphOnly = fills && tile == "oscuro" ? ColourTileGlyph(t) : null;
+            BitmapSource glyphOnly = fills ? ColourTileGlyph(t) : null;
             if (glyphOnly != null)
             {
-                // a white drawing on a plain colour (Claude...): dark tile, the drawing in that colour
-                g.Children.Add(new GeometryDrawing(TileBrush("oscuro", main), new Pen(TileEdge("oscuro"), 1), Squircle));
+                // a white drawing on a plain colour (Claude...): the same tile as the rest, the drawing in that colour
+                g.Children.Add(new GeometryDrawing(TileBrush(tile, main), new Pen(TileEdge(tile), 1), Squircle));
                 var pic = new DrawingGroup { ClipGeometry = Squircle };
                 RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.Fant);
                 pic.Children.Add(new ImageDrawing(glyphOnly, new Rect(-3, -3, 106, 106)));
@@ -172,8 +172,8 @@ namespace MacWin.Dock
         }
 
         /// <summary>
-        /// Dark mode for a square icon that is a white drawing on one plain colour (Claude's orange...):
-        /// returns only the drawing, painted in that colour, to go on the dark tile like macOS dark icons.
+        /// A square icon that is a white drawing on one plain colour (Claude's orange...): returns only
+        /// the drawing, painted in that colour, to go on the same tile (light, dark or tinted) as the rest.
         /// Null when the icon isn't like that.
         /// </summary>
         static BitmapSource ColourTileGlyph(BitmapSource b)
