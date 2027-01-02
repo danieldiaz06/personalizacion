@@ -172,8 +172,10 @@ namespace MacWin.Reloj
                 b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
                 if (maxWidth > 0 && width > maxWidth) b.DecodePixelWidth = maxWidth;
                 b.EndInit();
-                b.Freeze();
-                return b;
+                // only the pixels: the BitmapImage would keep the whole file in memory too
+                var only = new CachedBitmap(b, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                only.Freeze();
+                return only;
             }
             catch { return null; }
         }
@@ -357,7 +359,7 @@ namespace MacWin.Reloj
         const uint SPI_SETDESKWALLPAPER = 0x0014;
 
         readonly WallSettings settings;
-        Scene scene;
+        bool attached;
         int width, height, flip;
         string lastFile;
 
@@ -366,27 +368,31 @@ namespace MacWin.Reloj
         /// <summary>The main screen in pixels.</summary>
         static void ScreenSize(out int w, out int h) { w = GetSystemMetrics(0); h = GetSystemMetrics(1); }
 
-        /// <summary>Builds the scene again (new picture, cutout or options) and shows it.</summary>
+        /// <summary>Shows the scene for the screen as it is now (new picture, cutout or options).</summary>
         public void Attach()
         {
             ScreenSize(out width, out height);
-            if (width <= 0 || height <= 0) return;
-            var bg = Pictures.Load(settings.Background, Math.Max(width, height * 16 / 9));
-            string fgPath = settings.ActiveCutout;
-            var fg = fgPath != null ? Pictures.Load(fgPath, bg?.PixelWidth ?? width) : null;
-            scene = new Scene(settings, bg, fg) { Width = width, Height = height };
+            attached = width > 0 && height > 0;
             Tick(DateTime.Now);
         }
 
-        public void Detach() { scene = null; }
+        /// <summary>The scene is built for each picture and let go: kept, it would hold the background in memory all day.</summary>
+        Scene Build()
+        {
+            var bg = Pictures.Load(settings.Background, Math.Max(width, height * 16 / 9));
+            string fgPath = settings.ActiveCutout;
+            var fg = fgPath != null ? Pictures.Load(fgPath, bg?.PixelWidth ?? width) : null;
+            return new Scene(settings, bg, fg) { Width = width, Height = height };
+        }
+
+        public void Detach() { attached = false; }
 
         public void Tick(DateTime now)
         {
-            if (scene == null) return;
+            if (!attached) return;
             try
             {
-                scene.Tick(now);
-                var bmp = Render();
+                var bmp = Render(now);
                 Directory.CreateDirectory(WallSettings.Dir);
                 // a new name each time: Windows doesn't reload a picture whose path it already shows
                 flip = 1 - flip;
@@ -397,6 +403,7 @@ namespace MacWin.Reloj
                 SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, file, 0);   // no SPIF_UPDATEINIFILE: this session only
                 if (lastFile != null && lastFile != file) try { File.Delete(lastFile); } catch { }
                 lastFile = file;
+                Memory.ReleaseLater();
             }
             catch (Exception ex)
             {
@@ -404,8 +411,10 @@ namespace MacWin.Reloj
             }
         }
 
-        RenderTargetBitmap Render()
+        RenderTargetBitmap Render(DateTime now)
         {
+            var scene = Build();
+            scene.Tick(now);
             scene.Measure(new Size(width, height));
             scene.Arrange(new Rect(0, 0, width, height));
             scene.UpdateLayout();
@@ -425,8 +434,8 @@ namespace MacWin.Reloj
         /// <summary>Reloj.exe --probe file.png: what is being shown right now.</summary>
         public void Probe(string file)
         {
-            if (scene == null) { File.WriteAllText(file + ".txt", "sin escena"); return; }
-            Pictures.SavePng(Render(), file);
+            if (!attached) { File.WriteAllText(file + ".txt", "sin escena"); return; }
+            Pictures.SavePng(Render(DateTime.Now), file);
         }
 
         /// <summary>Gives the desktop back your own wallpaper (the one the registry still has).</summary>
@@ -450,6 +459,7 @@ namespace MacWin.Reloj
         readonly System.Windows.Forms.NotifyIcon tray;
         readonly Dispatcher ui = Dispatcher.CurrentDispatcher;
         FileSystemWatcher paintWatch;
+        readonly DispatcherTimer minute;
         int lastMinute = -1;
         string lastWindows;
 
@@ -461,13 +471,13 @@ namespace MacWin.Reloj
             lastWindows = WallSettings.WindowsWallpaper();
             lastMinute = DateTime.Now.Minute;
 
-            var t = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (s, e) =>
-            {
-                var now = DateTime.Now;
-                if (now.Minute != lastMinute) { lastMinute = now.Minute; wall.Tick(now); }
-            }, ui);
-            // every few seconds: still behind the icons? (Explorer restarted, a screen was plugged in)
-            new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.Background, (s, e) => { if (wall.Lost()) wall.Attach(); }, ui);
+            // asleep until the minute changes, instead of looking every second
+            minute = new DispatcherTimer(DispatcherPriority.Background, ui);
+            minute.Tick += (s, e) => CheckTime();
+            CheckTime();
+            // back from sleep, or the clock was changed: don't wait for the next minute
+            SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) ui.BeginInvoke(new Action(CheckTime)); };
+            SystemEvents.TimeChanged += (s, e) => ui.BeginInvoke(new Action(CheckTime));
 
             SystemEvents.DisplaySettingsChanged += (s, e) => ui.BeginInvoke(new Action(() => wall.Attach()));
             // the Windows wallpaper changed and it's the one we show
@@ -492,6 +502,16 @@ namespace MacWin.Reloj
                 string file = Environment.GetCommandLineArgs()[probe + 1];
                 new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (s, e) => { ((DispatcherTimer)s).Stop(); wall.Probe(file); }, ui);
             }
+        }
+
+        void CheckTime()
+        {
+            var now = DateTime.Now;
+            if (wall.Lost()) { lastMinute = now.Minute; wall.Attach(); }
+            else if (now.Minute != lastMinute) { lastMinute = now.Minute; wall.Tick(now); }
+            now = DateTime.Now;
+            minute.Interval = TimeSpan.FromMilliseconds(60000 - now.Second * 1000 - now.Millisecond + 30);
+            minute.Start();
         }
 
         public void Close()

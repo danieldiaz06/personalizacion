@@ -16,7 +16,9 @@ namespace MacWin.Reloj
         {
             // --shot file.png [fondo] [recorte]: draws the wallpaper to a picture and exits
             int shot = Array.IndexOf(args, "--shot");
-            ShotMode = shot >= 0 && args.Length > shot + 1;
+            ShotMode = Memory.Off = shot >= 0 && args.Length > shot + 1;
+            // it only draws a picture a minute: without the graphics card, WPF needs far less memory
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             if (!ShotMode)
             {
                 mutex = new Mutex(true, "MacReloj.Instance." + Environment.UserName, out bool first);

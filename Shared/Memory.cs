@@ -3,20 +3,22 @@ using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace MacWin.Dock
+namespace MacWin
 {
     /// <summary>
     /// Gives back to Windows what reading the apps, their icons and the files leaves behind: a lot of memory for a
-    /// few seconds that the Dock doesn't need again while it just sits there.
+    /// few seconds that the Dock doesn't need again while it just sits there. The Reloj, after drawing each minute.
     /// </summary>
     static class Memory
     {
+        /// <summary>For the test pictures: the process ends right away.</summary>
+        public static bool Off;
         static int waiting;
 
         /// <summary>A few seconds from now, in the background; several requests in a row are a single one.</summary>
         public static void ReleaseLater()
         {
-            if (DockApp.ShotMode || Interlocked.Exchange(ref waiting, 1) == 1) return;
+            if (Off || Interlocked.Exchange(ref waiting, 1) == 1) return;
             new Thread(() =>
             {
                 Thread.Sleep(5000);

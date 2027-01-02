@@ -28,7 +28,7 @@ namespace MacWin.Dock
             // --menu-shot file.png [search]: the apps menu
             int mshot = Array.IndexOf(args, "--menu-shot");
             if (shot < 0 && mshot >= 0) shot = mshot;
-            ShotMode = shot >= 0;
+            ShotMode = Memory.Off = shot >= 0;
             // --tile auto|claro|oscuro|color: try an appearance in the picture without saving it
             int tile = Array.IndexOf(args, "--tile");
             if (ShotMode && tile >= 0 && args.Length > tile + 1) ShotTile = args[tile + 1];
