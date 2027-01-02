@@ -18,6 +18,8 @@ namespace MacWin.Dock
         public bool ShowClock { get; set; } = true;
         /// <summary>Wi‑Fi / Ethernet, volume and battery icons.</summary>
         public bool ShowNetwork { get; set; } = true;
+        /// <summary>The button that switches Windows between light and dark.</summary>
+        public bool ShowTheme { get; set; } = true;
         /// <summary>Files kept in the Bandeja tab.</summary>
         public List<string> Shelf { get; set; } = new List<string>();
 

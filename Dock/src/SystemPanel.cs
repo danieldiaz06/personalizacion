@@ -49,7 +49,7 @@ namespace MacWin.Dock
                                IcDelete = G(0xE74D), IcUpload = G(0xE898), IcBolt = G(0xE945),
                                IcControls = G(0xE9E9), IcCalendar = G(0xE787), IcApps = G(0xE8A9),
                                IcWifi = G(0xE701), IcEthernet = G(0xE839), IcOffline = G(0xF384), IcBluetooth = G(0xE702), IcAirplane = G(0xE709), IcAccess = G(0xE776),
-                               IcSaver = G(0xEBB5), IcCaptions = G(0xED1E), IcSun = G(0xE706), IcVolume = G(0xE767), IcMute = G(0xE74F),
+                               IcSaver = G(0xEBB5), IcCaptions = G(0xED1E), IcSun = G(0xE706), IcMoon = G(0xE708), IcVolume = G(0xE767), IcMute = G(0xE74F),
                                IcVol0 = G(0xE992), IcVol1 = G(0xE993), IcVol2 = G(0xE994), IcVol3 = G(0xE995), IcChevronUp = G(0xE70E),
                                IcChevronR = G(0xE76C), IcChevronL = G(0xE76B), IcPlay = G(0xE768), IcPlus = G(0xE710), IcMinus = G(0xE738);
 
@@ -359,13 +359,18 @@ namespace MacWin.Dock
             barHost.DragEnter += (s, e) => { if (!dragging && e.Data.GetDataPresent(DataFormats.FileDrop)) { if (!open || tab != "shelf") Open("shelf"); e.Effects = DragDropEffects.Copy; } e.Handled = true; };
             barHost.DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
             barHost.Drop += OnDrop;
+            ThemeMode.Changed += RefreshBar;   // the sun or the moon
         }
 
         /// <summary>The Dock's size changed: the area is as tall as its icons.</summary>
         public void SetBarHeight(double h) => barHost.Height = h;
 
         /// <summary>One clickable part of the area: hover like the Windows taskbar, click opens its tab (again: closes it).</summary>
-        Border Segment(string openTab, string tip, params UIElement[] parts)
+        Border Segment(string openTab, string tip, params UIElement[] parts) =>
+            Part(openTab, tip, () => { if (open && tab == openTab) ClosePanel(); else Open(openTab); }, parts);
+
+        /// <summary>A part of the area with its own action on click.</summary>
+        Border Part(string openTab, string tip, Action click, params UIElement[] parts)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             foreach (var p in parts) sp.Children.Add(p);
@@ -373,7 +378,7 @@ namespace MacWin.Dock
             b.MouseEnter += (s, e) => { if (!(open && tab == openTab)) b.Background = HoverBg; };
             b.MouseLeave += (s, e) => MarkSegments();
             b.MouseLeftButtonDown += (s, e) => e.Handled = true;
-            b.MouseLeftButtonUp += (s, e) => { if (open && tab == openTab) ClosePanel(); else Open(openTab); e.Handled = true; };
+            b.MouseLeftButtonUp += (s, e) => { click(); e.Handled = true; };
             segments.Add(b);
             return b;
         }
@@ -418,7 +423,7 @@ namespace MacWin.Dock
 
         /// <summary>
         /// Builds the area again, in the order of the Windows taskbar's right end: what's playing, the timer,
-        /// Claude, the tray icons (^), the Bandeja if it has files, network / volume / battery, and the time.
+        /// Claude, the tray icons (^), the Bandeja if it has files, light / dark, network / volume / battery, and the time.
         /// </summary>
         void RefreshBar()
         {
@@ -471,6 +476,10 @@ namespace MacWin.Dock
 
             if (settings.Shelf.Count > 0)
                 barRow.Children.Add(Segment("shelf", "Bandeja: " + settings.Shelf.Count + (settings.Shelf.Count == 1 ? " archivo" : " archivos"), Glyph(IcTray, 12, White)));
+
+            // one click: all of Windows goes light or dark
+            if (settings.ShowTheme)
+                barRow.Children.Add(Part("theme", ThemeMode.Light ? "Cambiar al modo oscuro" : "Cambiar al modo claro", ThemeMode.ToggleWindows, Glyph(ThemeMode.Light ? IcSun : IcMoon, 13, White)));
 
             if (settings.ShowNetwork)
             {
@@ -1542,6 +1551,8 @@ namespace MacWin.Dock
             cl.IsCheckable = true; cl.IsChecked = settings.ShowClaude;
             var nw = AddMenu(m, "Mostrar red, volumen y batería", () => { settings.ShowNetwork = !settings.ShowNetwork; settings.Save(); RefreshBar(); });
             nw.IsCheckable = true; nw.IsChecked = settings.ShowNetwork;
+            var th = AddMenu(m, "Mostrar el botón de modo claro u oscuro", () => { settings.ShowTheme = !settings.ShowTheme; settings.Save(); RefreshBar(); });
+            th.IsCheckable = true; th.IsChecked = settings.ShowTheme;
             var ck = AddMenu(m, "Mostrar la hora y la fecha", () => { settings.ShowClock = !settings.ShowClock; settings.Save(); RefreshBar(); });
             ck.IsCheckable = true; ck.IsChecked = settings.ShowClock;
             OpenMenu(m, anchor);

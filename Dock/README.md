@@ -59,6 +59,7 @@ A la derecha del Dock, en el orden de la barra de Windows:
 - el **uso de Claude**: porcentaje del límite de 5 horas y su anillo (al pasar el ratón, también el semanal);
 - **^**: los iconos de la bandeja del sistema, también los ocultos;
 - la **bandeja de archivos**, si tiene alguno;
+- el **modo claro u oscuro**: un clic en el sol o la luna cambia el de todo Windows;
 - **red, volumen y batería**: Wi‑Fi o Ethernet (en rojo sin conexión), el altavoz según el volumen y la batería. La rueda del ratón encima sube o baja el volumen;
 - la **hora y la fecha**.
 
@@ -76,7 +77,7 @@ Cada parte abre su propia ventana encima de ella, del tamaño de lo que muestra 
 
 **Avisos**, en una tarjeta pequeña encima de la zona: canción nueva; enchufar o desenchufar y batería baja (20, 10 y 5 %); Claude al 75/90/100 % del límite de 5 horas y al 80/95/100 % del semanal; fin del temporizador. No salen sobre juegos o vídeos a pantalla completa.
 
-**Clic derecho** en la zona (o el engranaje del panel): mostrar u ocultar el uso de Claude, red/volumen/batería y la hora. Se guarda en `%APPDATA%\Dock\sistema.json` (la primera vez se trae la bandeja del antiguo notch).
+**Clic derecho** en la zona (o el engranaje del panel): mostrar u ocultar el uso de Claude, el botón de modo claro u oscuro, red/volumen/batería y la hora. Se guarda en `%APPDATA%\Dock\sistema.json` (la primera vez se trae la bandeja del antiguo notch).
 
 **Uso de Claude**: se lee con la sesión de Claude Code del PC (`%USERPROFILE%\.claude\.credentials.json`). El token solo se envía a `api.anthropic.com` para pedir el porcentaje, cada 3 minutos. Si no hay sesión o ha caducado, el panel lo dice; basta con abrir Claude Code.
 

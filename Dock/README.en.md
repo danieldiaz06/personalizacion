@@ -17,6 +17,7 @@
 - **System area** on the right, in the taskbar's order: now playing (cover art and an equalizer),
   timer, **Claude usage** (5-hour and weekly limits), tray icons, a file shelf, network / volume /
   battery and the clock. Each one opens its own panel.
+- **Light / dark button** in the system area: one click switches all of Windows (Windows only).
 - **Settings window** like the macOS Dock pane: size, magnification, icon shape, no tile
   (each icon fills its own square) or light / dark tiles (or automatic, following the Windows mode), translucent or opaque, floating or docked, compact or full width,
   always visible or auto-hide (smart or always).

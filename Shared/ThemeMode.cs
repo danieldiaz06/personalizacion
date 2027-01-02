@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -62,12 +64,31 @@ namespace MacWin
             Changed?.Invoke();
         }
 
+        /// <summary>Puts all of Windows (taskbar and apps) in the other mode, like its Settings do.</summary>
+        public static void ToggleWindows()
+        {
+            int light = WindowsIsLight() ? 0 : 1;
+            using (var k = Registry.CurrentUser.CreateSubKey(PersonalizeKey))
+            {
+                k.SetValue("SystemUsesLightTheme", light, RegistryValueKind.DWord);
+                k.SetValue("AppsUseLightTheme", light, RegistryValueKind.DWord);
+            }
+            Refresh();
+            // the open apps are told; in the background, because a hung one makes this wait
+            Task.Run(() => SendMessageTimeout((IntPtr)0xFFFF /*HWND_BROADCAST*/, 0x1A /*WM_SETTINGCHANGE*/, IntPtr.Zero, "ImmersiveColorSet", 2 /*SMTO_ABORTIFHUNG*/, 200, out _));
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr result);
+
+        const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
         /// <summary>The mode of the taskbar and the Start menu, which is what the Dock replaces.</summary>
         static bool WindowsIsLight()
         {
             try
             {
-                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                using (var k = Registry.CurrentUser.OpenSubKey(PersonalizeKey))
                     return k?.GetValue("SystemUsesLightTheme") is int v && v != 0;
             }
             catch { return false; }
